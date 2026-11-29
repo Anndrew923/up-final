@@ -145,7 +145,7 @@ export const athleteRoster: readonly AthleteRosterEntry[] = [
     name: 'Fin',
     pickerTag: 'FFMI 標竿',
     badge: '專項運動員實測標竿',
-    role: '中華台北健美國家代表隊・男子健體國手',
+    role: '健美國家代表隊 · 健體國手',
     battleCardUrl: '/athletes/mens-physique-ffmi-battle-card.jpg',
     avatarUrl: '/athletes/mens-physique-ffmi-battle-card.jpg',
     battleScoreHint: '93.42',
