@@ -1,4 +1,10 @@
-import { useCallback, useRef, useState, type UIEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type UIEvent,
+} from 'react';
 import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import {
   MARKETING_POSTER_SRC,
@@ -90,17 +96,35 @@ export function PhoneSystemCarousel({
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const multi = previews.length > 1;
+  /** Skip one parent-sync pass after local chevron/dot scroll (keep smooth). */
+  const skipParentSyncRef = useRef(false);
 
   const scrollToSlide = useCallback(
     (index: number) => {
       const el = scrollerRef.current;
       if (!el) return;
       const clamped = Math.max(0, Math.min(index, previews.length - 1));
+      skipParentSyncRef.current = true;
       el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
       onSlideChange(clamped);
     },
     [onSlideChange, previews.length],
   );
+
+  // WHY: Lightbox close may set slideIndex while the track still sits on the
+  // open-time frame — snap without smooth so dots + media land together.
+  useEffect(() => {
+    if (!multi) return;
+    if (skipParentSyncRef.current) {
+      skipParentSyncRef.current = false;
+      return;
+    }
+    const el = scrollerRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const current = Math.round(el.scrollLeft / el.clientWidth);
+    if (current === slideIndex) return;
+    el.scrollTo({ left: slideIndex * el.clientWidth, behavior: 'auto' });
+  }, [multi, slideIndex, previews.length]);
 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
     const el = event.currentTarget;

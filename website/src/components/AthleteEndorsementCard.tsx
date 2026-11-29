@@ -108,7 +108,9 @@ export function AthleteEndorsementCard({
   const [imageOnlySrc, setImageOnlySrc] = useState<string | null>(null);
   const openDossier = useCallback(() => setDossierOpen(true), []);
   const closeDossier = useCallback(() => setDossierOpen(false), []);
-  const closeImage = useCallback(() => setImageOnlySrc(null), []);
+  const closeImage = useCallback((_finalIndex: number) => {
+    setImageOnlySrc(null);
+  }, []);
   const battleCardUrl = athlete.battleCardUrl;
   const hasMetrics = athlete.metricGroups.length > 0;
   const stillOptions = athleteStillOptionsFromCrop(athlete);
@@ -180,9 +182,13 @@ export function AthleteEndorsementCard({
       ) : null}
       {imageOnlySrc ? (
         <ImageLightbox
-          src={imageOnlySrc}
-          title={`${athlete.name} 實機遙測戰報卡`}
-          alt={`${athlete.name} 實機遙測戰報卡放大檢視`}
+          items={[
+            {
+              src: imageOnlySrc,
+              title: `${athlete.name} 實機遙測戰報卡`,
+              alt: `${athlete.name} 實機遙測戰報卡放大檢視`,
+            },
+          ]}
           onClose={closeImage}
         />
       ) : null}

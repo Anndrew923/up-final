@@ -4,11 +4,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from 'react';
-import {
-  MARKETING_POSTER_SRC,
-  SYSTEM_PREVIEWS,
-  type SystemTabId,
-} from '../config/marketingMedia';
+import { SYSTEM_PREVIEWS, type SystemTabId } from '../config/marketingMedia';
 import { ImageLightbox } from './ImageLightbox';
 import { PhoneSystemCarousel } from './PhoneSystemCarousel';
 
@@ -266,9 +262,26 @@ export function SystemsShowcase() {
   const active = SYSTEMS[activeIndex];
   const previews = SYSTEM_PREVIEWS[active.sys];
   const safeSlide = Math.min(slideIndex, Math.max(0, previews.length - 1));
-  const activeSrc = previews[safeSlide] ?? MARKETING_POSTER_SRC;
   const activeGlow = ACCENT[active.accent].panelGlow;
-  const closeLightbox = useCallback(() => setLightboxOpen(false), []);
+
+  /** WHY: Per-slide titles so lightbox chrome updates without regex on close/swipe. */
+  const lightboxItems = previews.map((src, index) => ({
+    src,
+    title:
+      previews.length > 1
+        ? `${active.sys} ${active.tabShort} · 畫面 ${index + 1}/${previews.length}`
+        : `${active.sys} ${active.tabShort} · ${active.title}`,
+    alt: `${active.phoneLabel} — ${active.title}`,
+  }));
+
+  const closeLightbox = useCallback((finalIndex: number) => {
+    setLightboxOpen(false);
+    if (Number.isFinite(finalIndex)) {
+      setSlideIndex(
+        Math.max(0, Math.min(finalIndex, Math.max(0, previews.length - 1))),
+      );
+    }
+  }, [previews.length]);
 
   /** WHY: Tab change resets carousel + closes lightbox so locks never stick. */
   const selectTab = (index: number) => {
@@ -304,11 +317,6 @@ export function SystemsShowcase() {
     event.preventDefault();
     focusTab(next);
   };
-
-  const lightboxTitle =
-    previews.length > 1
-      ? `${active.sys} ${active.tabShort} · 畫面 ${safeSlide + 1}/${previews.length}`
-      : `${active.sys} ${active.tabShort} · ${active.title}`;
 
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-800/90 bg-gradient-to-b from-zinc-900/90 to-zinc-950 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
@@ -390,11 +398,10 @@ export function SystemsShowcase() {
         </div>
       </div>
 
-      {lightboxOpen ? (
+      {lightboxOpen && lightboxItems.length > 0 ? (
         <ImageLightbox
-          src={activeSrc}
-          title={lightboxTitle}
-          alt={`${active.phoneLabel} — ${active.title}`}
+          items={lightboxItems}
+          initialIndex={safeSlide}
           onClose={closeLightbox}
         />
       ) : null}

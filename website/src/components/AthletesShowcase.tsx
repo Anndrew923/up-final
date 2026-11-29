@@ -71,7 +71,9 @@ function HomepageAthleteCard({ entry }: { entry: HomepageAthleteEntry }) {
 /** Community social proof — same snap density as verified cards. */
 function CommunitySnapCard({ entry }: { entry: CommunityAthleteEntry }) {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
-  const closeLightbox = useCallback(() => setLightboxSrc(null), []);
+  const closeLightbox = useCallback((_finalIndex: number) => {
+    setLightboxSrc(null);
+  }, []);
   const thumb = entry.battleCardUrl ?? athletePickerImageSrc(entry);
   const highlight = entry.changeTags[0];
   const stillOptions = athleteStillOptionsFromCrop(entry);
@@ -130,9 +132,13 @@ function CommunitySnapCard({ entry }: { entry: CommunityAthleteEntry }) {
 
       {lightboxSrc ? (
         <ImageLightbox
-          src={lightboxSrc}
-          title={`${entry.displayName} 實測回饋`}
-          alt={`${entry.displayName} 圖片放大檢視`}
+          items={[
+            {
+              src: lightboxSrc,
+              title: `${entry.displayName} 實測回饋`,
+              alt: `${entry.displayName} 圖片放大檢視`,
+            },
+          ]}
           onClose={closeLightbox}
         />
       ) : null}
