@@ -136,9 +136,9 @@ const SYSTEMS: readonly SystemTab[] = [
     tabShort: '天梯',
     title: '全球天梯 & 俱樂部私榜',
     body: {
-      before: '鎖定同齡、同量級訓練同好，疊加',
-      emphasis: [{ type: 'term', text: '雙人雷達正面對照' }],
-      after: '，找準下一個突破目標。',
+      before: '',
+      emphasis: [{ type: 'term', text: '雙人雷達戰力切磋' }],
+      after: '——鎖定同齡同量級對手，找準突破目標。',
     },
     accent: 'energy',
     phoneLabel: '天梯競技場',
