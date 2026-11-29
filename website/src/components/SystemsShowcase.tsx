@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -264,24 +265,38 @@ export function SystemsShowcase() {
   const safeSlide = Math.min(slideIndex, Math.max(0, previews.length - 1));
   const activeGlow = ACCENT[active.accent].panelGlow;
 
-  /** WHY: Per-slide titles so lightbox chrome updates without regex on close/swipe. */
-  const lightboxItems = previews.map((src, index) => ({
-    src,
-    title:
-      previews.length > 1
-        ? `${active.sys} ${active.tabShort} · 畫面 ${index + 1}/${previews.length}`
-        : `${active.sys} ${active.tabShort} · ${active.title}`,
-    alt: `${active.phoneLabel} — ${active.title}`,
-  }));
+  /*
+    WHY: Memoize so ImageLightbox preload effect is not invalidated by a fresh
+    array identity on every SystemsShowcase render while the portal is open.
+  */
+  const lightboxItems = useMemo(
+    () =>
+      previews.map((src, index) => ({
+        src,
+        title:
+          previews.length > 1
+            ? `${active.sys} ${active.tabShort} · 畫面 ${index + 1}/${previews.length}`
+            : `${active.sys} ${active.tabShort} · ${active.title}`,
+        alt: `${active.phoneLabel} — ${active.title}`,
+      })),
+    [
+      active.phoneLabel,
+      active.sys,
+      active.tabShort,
+      active.title,
+      previews,
+    ],
+  );
 
-  const closeLightbox = useCallback((finalIndex: number) => {
-    setLightboxOpen(false);
-    if (Number.isFinite(finalIndex)) {
+  const closeLightbox = useCallback(
+    (finalIndex: number) => {
+      setLightboxOpen(false);
       setSlideIndex(
         Math.max(0, Math.min(finalIndex, Math.max(0, previews.length - 1))),
       );
-    }
-  }, [previews.length]);
+    },
+    [previews.length],
+  );
 
   /** WHY: Tab change resets carousel + closes lightbox so locks never stick. */
   const selectTab = (index: number) => {

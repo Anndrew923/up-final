@@ -96,15 +96,19 @@ export function PhoneSystemCarousel({
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const multi = previews.length > 1;
-  /** Skip one parent-sync pass after local chevron/dot scroll (keep smooth). */
-  const skipParentSyncRef = useRef(false);
+  /*
+    WHY: Mark the index we just scrolled to locally. Comparing the value (not a
+    boolean flag) survives Strict Mode double-invoke — a one-shot boolean would
+    be cleared on the first pass and let the second pass kill smooth scrolling.
+  */
+  const localTargetRef = useRef<number | null>(null);
 
   const scrollToSlide = useCallback(
     (index: number) => {
       const el = scrollerRef.current;
       if (!el) return;
       const clamped = Math.max(0, Math.min(index, previews.length - 1));
-      skipParentSyncRef.current = true;
+      localTargetRef.current = clamped;
       el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
       onSlideChange(clamped);
     },
@@ -115,8 +119,8 @@ export function PhoneSystemCarousel({
   // open-time frame — snap without smooth so dots + media land together.
   useEffect(() => {
     if (!multi) return;
-    if (skipParentSyncRef.current) {
-      skipParentSyncRef.current = false;
+    if (localTargetRef.current === slideIndex) {
+      localTargetRef.current = null;
       return;
     }
     const el = scrollerRef.current;
