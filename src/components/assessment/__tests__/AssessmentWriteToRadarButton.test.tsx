@@ -53,7 +53,7 @@ describe('AssessmentWriteToRadarButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('shows write-to-radar copy when hasScore is true', () => {
+  it('shows Sync Radar copy when hasScore is true', () => {
     act(() => {
       root.render(<AssessmentWriteToRadarButton hasScore />);
     });

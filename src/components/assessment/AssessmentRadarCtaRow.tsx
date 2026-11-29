@@ -6,23 +6,23 @@ import AssessmentWriteToRadarButton, {
 
 export type AssessmentRadarCtaRowProps = Omit<AssessmentWriteToRadarButtonProps, 'className'> & {
   /**
-   * Secondary report CTA (single-leaf / axis-summary). When null, Write-to-Radar spans full width.
+   * Secondary report CTA (single-leaf / axis-summary). When null, Sync Radar spans full width.
    * WHY: Dual row keeps generate-report out of the honor card so title copy is never waist-cut.
    */
   secondary?: ReactNode;
   /** Optional status line under the button row (e.g. submitDone). */
   status?: ReactNode;
-  /** Outer row wrapper classes (not forwarded to Write-to-Radar). */
+  /** Outer row wrapper classes (not forwarded to Sync Radar). */
   className?: string;
 };
 
 /**
- * Dual-CTA chrome shared by report + Sync Radar when both are present.
- * WHY: 1:1 grid + compact padding keeps "Event Report" / "Sync Radar ➔" on one line at 360px —
- * never truncate with ellipsis.
+ * Shared dual-column button chrome (applied via parent `[&_button]:*` so both cells stay SSOT).
+ * WHY: `cn` has no twMerge — never put competing `text-sm`/`text-xs` on the same node.
+ * Descendant selectors beat single utilities and keep Event Report + Sync Radar identical at 360px.
  */
-export const ASSESSMENT_RADAR_CTA_DUAL_BTN_CLASS =
-  'h-12 w-full min-w-0 justify-center gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm';
+export const ASSESSMENT_RADAR_CTA_DUAL_GRID_CLASS =
+  'grid grid-cols-2 gap-2 [&_button]:inline-flex [&_button]:h-12 [&_button]:w-full [&_button]:min-w-0 [&_button]:items-center [&_button]:justify-center [&_button]:gap-1.5 [&_button]:whitespace-nowrap [&_button]:px-2.5 [&_button]:text-xs sm:[&_button]:px-3.5 sm:[&_button]:text-sm';
 
 /**
  * Assessment footer CTAs — secondary dark-gold report + primary solid Sync Radar.
@@ -39,25 +39,15 @@ const AssessmentRadarCtaRow: FC<AssessmentRadarCtaRowProps> = ({
   return (
     <div className={cn('space-y-3', className)}>
       {hasSecondary ? (
-        <div className="grid grid-cols-2 gap-2">
-          <div
-            className={cn(
-              'min-w-0 [&_button]:h-12 [&_button]:w-full',
-              '[&_button]:px-2.5 [&_button]:text-xs sm:[&_button]:px-3.5 sm:[&_button]:text-sm',
-              '[&_button]:gap-1.5'
-            )}
-          >
-            {secondary}
-          </div>
+        <div className={ASSESSMENT_RADAR_CTA_DUAL_GRID_CLASS}>
+          <div className="min-w-0">{secondary}</div>
           <div className="min-w-0">
-            <AssessmentWriteToRadarButton
-              {...writeProps}
-              className={ASSESSMENT_RADAR_CTA_DUAL_BTN_CLASS}
-            />
+            {/* WHY no text-* here: dual grid descendant chrome owns sizing for both columns. */}
+            <AssessmentWriteToRadarButton {...writeProps} className="w-full" />
           </div>
         </div>
       ) : (
-        <AssessmentWriteToRadarButton {...writeProps} className="w-full" />
+        <AssessmentWriteToRadarButton {...writeProps} className="w-full text-sm" />
       )}
       {status}
     </div>
