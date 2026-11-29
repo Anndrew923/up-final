@@ -35,9 +35,9 @@ export function HomePage({ onDownload }: HomePageProps) {
               pills / free-tier footnotes dilute the first-viewport hit.
             */}
             <h1 className="ui-display">
-              終結訓練內耗，
+              讓每一分努力，
               <br />
-              用數據定義真實戰力。
+              精準走在進化軌道上。
             </h1>
 
             <HeroStoreCta onDownload={onDownload} />
