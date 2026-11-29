@@ -19,12 +19,17 @@ import { PhoneSystemCarousel } from './PhoneSystemCarousel';
 type SystemAccent = 'energy' | 'violet' | 'emerald' | 'amber';
 
 /**
- * Caption body — emphasis span uses primary; lead/trail stay muted for scan.
- * WHY split fields: keep one scan anchor white without hardcoding JSX per tab.
+ * Caption body — white scan anchors + muted lead/trail.
+ * WHY chunks: each `term` is nowrap so CJK proper nouns never split mid-word on
+ * 375px; `glue`（、/與）stays breakable so long lists wrap without overflow.
  */
+type EmphasisChunk =
+  | { type: 'term'; text: string }
+  | { type: 'glue'; text: string };
+
 interface SystemBodyCopy {
   before: string;
-  emphasis: string;
+  emphasis: readonly EmphasisChunk[];
   after: string;
 }
 
@@ -100,7 +105,7 @@ const SYSTEMS: readonly SystemTab[] = [
     title: '科學校正先天差異，精準給分',
     body: {
       before: '排除身高、體重、年齡與性別差異，整合',
-      emphasis: '六大體能指標',
+      emphasis: [{ type: 'term', text: '六大體能指標' }],
       after: '，算出最客觀的真實戰力。',
     },
     accent: 'violet',
@@ -113,7 +118,13 @@ const SYSTEMS: readonly SystemTab[] = [
     title: '每次突破，都值得一張冠軍戰報',
     body: {
       before: '將',
-      emphasis: '六邊形戰力、破 PR 紀錄與訓練自拍',
+      emphasis: [
+        { type: 'term', text: '六邊形戰力' },
+        { type: 'glue', text: '、' },
+        { type: 'term', text: '破 PR 紀錄' },
+        { type: 'glue', text: '與' },
+        { type: 'term', text: '訓練自拍' },
+      ],
       after: '一鍵合成，讓身體改裝有跡可循。',
     },
     accent: 'emerald',
@@ -126,7 +137,7 @@ const SYSTEMS: readonly SystemTab[] = [
     title: '全球天梯 & 俱樂部私榜',
     body: {
       before: '鎖定同齡、同量級訓練同好，疊加',
-      emphasis: '雙人雷達正面對照',
+      emphasis: [{ type: 'term', text: '雙人雷達正面對照' }],
       after: '，找準下一個突破目標。',
     },
     accent: 'energy',
@@ -139,7 +150,13 @@ const SYSTEMS: readonly SystemTab[] = [
     title: '日誌、1RM 換算與戰力引擎',
     body: {
       before: '整合',
-      emphasis: '訓練日誌、1RM 計算機與 AI 短板診斷',
+      emphasis: [
+        { type: 'term', text: '訓練日誌' },
+        { type: 'glue', text: '、' },
+        { type: 'term', text: '1RM 換算' },
+        { type: 'glue', text: '與 ' },
+        { type: 'term', text: 'AI 短板診斷' },
+      ],
       after: '，從日常紀錄到突破調校一次搞定。',
     },
     accent: 'amber',
@@ -237,6 +254,10 @@ function SystemPreviewFrame({
   );
 }
 
+const EMPHASIS_TERM =
+  'inline-block whitespace-nowrap font-medium text-fg';
+const EMPHASIS_GLUE = 'font-medium text-fg';
+
 /**
  * Body under the preview frame — emphasis only; no spectrum chip.
  * WHY min-h + line-clamp-2: four tab captions stay the same 2-line budget so
@@ -249,7 +270,17 @@ function SystemCaption({ item }: { item: SystemTab }) {
     <div className={`${CAPTION_COLUMN} mt-4 sm:mt-5`}>
       <p className="ui-body line-clamp-2 min-h-[2.75rem] text-pretty text-fg-muted sm:min-h-[3rem]">
         {before}
-        <span className="font-medium text-fg">{emphasis}</span>
+        {emphasis.map((chunk, index) =>
+          chunk.type === 'term' ? (
+            <span key={`term-${index}`} className={EMPHASIS_TERM}>
+              {chunk.text}
+            </span>
+          ) : (
+            <span key={`glue-${index}`} className={EMPHASIS_GLUE}>
+              {chunk.text}
+            </span>
+          ),
+        )}
         {after}
       </p>
     </div>
