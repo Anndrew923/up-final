@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { SciencePage } from './pages/SciencePage';
 import { PricingPage } from './pages/PricingPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { initMetaPixel, trackPageView } from './utils/metaPixel';
 
@@ -93,6 +94,7 @@ export default function App() {
               element={<PricingPage onDownload={openDownload} />}
             />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

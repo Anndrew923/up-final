@@ -192,16 +192,28 @@ export function Navbar({ onDownload }: NavbarProps) {
                   </button>
 
                   {/*
-                    WHY: Privacy is legally required but low-conversion — keep it below
-                    the primary CTA as a quiet text link, not a third nav card.
+                    WHY: Privacy/Terms are legally required but low-conversion —
+                    keep them below the primary CTA as quiet text links.
                   */}
-                  <Link
-                    to="/privacy"
-                    onClick={closeDrawer}
-                    className="ui-label mt-3 block px-1 text-center underline-offset-2 transition hover:text-fg-secondary hover:underline"
-                  >
-                    隱私條款與健康免責
-                  </Link>
+                  <div className="ui-label mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-1">
+                    <Link
+                      to="/privacy"
+                      onClick={closeDrawer}
+                      className="underline-offset-2 transition hover:text-fg-secondary hover:underline"
+                    >
+                      隱私權政策
+                    </Link>
+                    <span className="text-fg-muted" aria-hidden>
+                      ·
+                    </span>
+                    <Link
+                      to="/terms"
+                      onClick={closeDrawer}
+                      className="underline-offset-2 transition hover:text-fg-secondary hover:underline"
+                    >
+                      服務條款
+                    </Link>
+                  </div>
                 </nav>
               </div>
             </div>

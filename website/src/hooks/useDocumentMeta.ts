@@ -23,6 +23,11 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     description:
       '本機優先與上傳邊界、Firebase／RevenueCat／Gemini 用途、帳號刪除與本機清除步驟、客服信箱與訂閱自動續訂揭露。',
   },
+  '/terms': {
+    title: `使用者服務條款（EULA）— ${SITE}`,
+    description:
+      '服務使用規則、健康與運動安全免責、智慧財產權，以及 Pro Monthly／Annual 之 Apple ID 自動續訂、24 小時取消與訂閱管理說明。',
+  },
 };
 
 /** Sync document title + description on SPA navigations (crawlers still see index.html defaults). */

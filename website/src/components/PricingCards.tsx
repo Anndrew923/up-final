@@ -1,4 +1,8 @@
 import { Cloud, Lock, Trophy } from 'lucide-react';
+import {
+  PRO_ANNUAL_CARD_SUB,
+  PRO_MONTHLY_CARD_PRICE,
+} from '../config/proPricingDisplay';
 
 type PricingTier = 'core' | 'genesis' | 'pro';
 type PricingCtaVariant = 'primary' | 'ghost';
@@ -200,8 +204,8 @@ export function PricingCards({ onDownload }: PricingCardsProps) {
         <PricingCard
           badge="PRO"
           title="訂閱 PRO"
-          price="$1.99 / 月"
-          priceSub="年繳 $14.99 USD（現省 37%）"
+          price={PRO_MONTHLY_CARD_PRICE}
+          priceSub={PRO_ANNUAL_CARD_SUB}
           tier="pro"
           features={[
             '跨裝置雲端數據自動備份與還原',

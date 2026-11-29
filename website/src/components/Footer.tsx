@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { SUPPORT_EMAIL } from '../config/supportContact';
+import { LEGAL_INLINE_LINK_CLASS } from './legal/LegalDocPrimitives';
 import { BrandLockup } from './BrandLockup';
 
 interface FooterLink {
@@ -8,17 +10,17 @@ interface FooterLink {
   muted?: boolean;
 }
 
-/** WHY order matches Navbar PAGE_NAV conversion priority (pricing before science). */
+/** WHY order: conversion pages first, then legal (privacy + terms) for store compliance. */
 const FOOTER_LINKS: readonly FooterLink[] = [
   { to: '/pricing', label: 'Pro 方案與常見問題' },
   { to: '/science', label: '科學評測與 14 階基準' },
-  { to: '/privacy', label: '隱私權政策與健康免責', muted: true },
+  { to: '/privacy', label: '隱私權政策', muted: true },
+  { to: '/terms', label: '服務條款', muted: true },
 ];
 
 /**
- * Compact site footer — brand, one legal sentence, three links, copyright.
- * WHY: Drop duplicate compliance column + locale pill; sticky CTA clearance
- * stays on App `.site-sticky-cta-clearance` so footer pb stays lean.
+ * Compact site footer — brand, legal sentence, nav links, support email, copyright.
+ * WHY: Guideline 1.5 needs a discoverable support contact; 3.1.2 needs Terms URL on-site.
  */
 export function Footer() {
   const year = new Date().getFullYear();
@@ -51,6 +53,13 @@ export function Footer() {
             ))}
           </ul>
         </nav>
+
+        <p className="text-sm text-fg-muted">
+          客服聯絡：{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={LEGAL_INLINE_LINK_CLASS}>
+            {SUPPORT_EMAIL}
+          </a>
+        </p>
 
         <p className="ui-label tabular-nums">
           © {year} 最強肉體 Ultimate Physique.
