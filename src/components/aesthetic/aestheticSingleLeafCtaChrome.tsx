@@ -13,11 +13,11 @@ import { cn } from '../../lib/cn';
  * with tier-scored honor-card chrome.
  */
 export const AESTHETIC_SINGLE_LEAF_CTA_CLASS =
-  'ui-btn inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-amber-500/45 bg-gradient-to-b from-amber-500/12 to-amber-900/20 px-3 text-xs font-medium tracking-wide text-amber-100/95 shadow-[inset_0_1px_0_rgba(251,191,36,0.16)] hover:border-amber-400/70 hover:from-amber-500/20 hover:to-amber-800/25 hover:text-amber-50 disabled:pointer-events-none disabled:opacity-40';
+  'ui-btn inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/45 bg-gradient-to-b from-amber-500/12 to-amber-900/20 px-2.5 text-xs font-medium tracking-wide text-amber-100/95 shadow-[inset_0_1px_0_rgba(251,191,36,0.16)] hover:border-amber-400/70 hover:from-amber-500/20 hover:to-amber-800/25 hover:text-amber-50 sm:px-3.5 disabled:pointer-events-none disabled:opacity-40';
 
 /** Taller breakthrough-modal variant. */
 export const AESTHETIC_SINGLE_LEAF_CTA_MODAL_CLASS =
-  'inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/65 bg-gradient-to-b from-amber-500/18 to-amber-700/10 py-3 text-sm font-medium tracking-wide text-amber-100 shadow-[inset_0_1px_0_rgba(251,191,36,0.22),0_0_18px_rgba(245,158,11,0.12)] transition-all duration-200 hover:border-amber-300/80 hover:from-amber-500/28 hover:text-amber-50 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/65 bg-gradient-to-b from-amber-500/18 to-amber-700/10 py-3 text-sm font-medium tracking-wide text-amber-100 shadow-[inset_0_1px_0_rgba(251,191,36,0.22),0_0_18px_rgba(245,158,11,0.12)] transition-all duration-200 hover:border-amber-300/80 hover:from-amber-500/28 hover:text-amber-50 disabled:pointer-events-none disabled:opacity-40';
 
 export const AestheticSingleLeafCtaIcon: FC<{ className?: string }> = ({ className }) => (
   <svg

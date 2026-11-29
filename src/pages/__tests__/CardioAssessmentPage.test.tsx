@@ -61,7 +61,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       if (key === 'assessment.calculateRadarAction') return 'Calculate ➔';
-      if (key === 'assessment.writeToRadarAction') return 'Write to Radar ➔';
+      if (key === 'assessment.writeToRadarAction') return 'Sync Radar ➔';
       if (key === 'assessment.axis.cardio') return 'Stint';
       if (key === 'cardio.nextMilestoneHint') return `Next Milestone: ${String(options?.points)}`;
       return key;
@@ -172,11 +172,11 @@ describe('CardioAssessmentPage', () => {
     expect(text).toContain('Next Milestone: 3');
     expect(text).not.toContain('PERFORMANCE SPEC / Thermal Spec');
 
-    expect(text).toContain('Write to Radar ➔');
+    expect(text).toContain('Sync Radar ➔');
     expect(text).not.toContain('Calculate ➔');
 
     const writeBtn = Array.from(container.querySelectorAll('button')).find((el) =>
-      el.textContent?.includes('Write to Radar ➔')
+      el.textContent?.includes('Sync Radar ➔')
     );
     expect(writeBtn).toBeDefined();
     act(() => {
@@ -217,7 +217,7 @@ describe('CardioAssessmentPage', () => {
       el.textContent?.includes('Calculate ➔')
     );
     expect(cta?.disabled).toBe(true);
-    expect(container.textContent).not.toContain('Write to Radar ➔');
+    expect(container.textContent).not.toContain('Sync Radar ➔');
 
     unmount();
   });

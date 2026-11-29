@@ -60,7 +60,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       if (key === 'assessment.calculateRadarAction') return 'Calculate ➔';
-      if (key === 'assessment.writeToRadarAction') return 'Write to Radar ➔';
+      if (key === 'assessment.writeToRadarAction') return 'Sync Radar ➔';
       if (key === 'assessment.axis.gripStrength') return 'Traction';
       if (key === 'grip.nextMilestoneHint') {
         return `${String(options?.points)} pts until next tier upgrade`;
@@ -144,7 +144,7 @@ describe('GripAssessmentPage performance spec', () => {
     expect(mockUseScoreMeaning).toHaveBeenCalledWith('gripStrength', 191);
     expect(text).toContain('191.00');
     expect(text).toContain('高階玩家');
-    expect(text).toContain('Write to Radar ➔');
+    expect(text).toContain('Sync Radar ➔');
     expect(text).not.toContain('Calculate ➔');
     expect(text).toContain('Hall of Fame Traction');
     expect(text).toContain('Model ceiling reached.');
@@ -187,7 +187,7 @@ describe('GripAssessmentPage performance spec', () => {
     expect(container.textContent).not.toContain('grip.metaWeight');
     expect(container.textContent).not.toContain('92.8');
     expect(container.textContent).toContain('Calculate ➔');
-    expect(container.textContent).not.toContain('Write to Radar ➔');
+    expect(container.textContent).not.toContain('Sync Radar ➔');
 
     unmount();
   });

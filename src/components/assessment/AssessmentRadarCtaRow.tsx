@@ -17,7 +17,15 @@ export type AssessmentRadarCtaRowProps = Omit<AssessmentWriteToRadarButtonProps,
 };
 
 /**
- * Assessment footer CTAs — secondary dark-gold report + primary solid Write-to-Radar.
+ * Dual-CTA chrome shared by report + Sync Radar when both are present.
+ * WHY: 1:1 grid + compact padding keeps "Event Report" / "Sync Radar ➔" on one line at 360px —
+ * never truncate with ellipsis.
+ */
+export const ASSESSMENT_RADAR_CTA_DUAL_BTN_CLASS =
+  'h-12 w-full min-w-0 justify-center gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm';
+
+/**
+ * Assessment footer CTAs — secondary dark-gold report + primary solid Sync Radar.
  * WHY: One mount point across seven pages prevents afterHero / full-width drift.
  */
 const AssessmentRadarCtaRow: FC<AssessmentRadarCtaRowProps> = ({
@@ -30,22 +38,27 @@ const AssessmentRadarCtaRow: FC<AssessmentRadarCtaRowProps> = ({
 
   return (
     <div className={cn('space-y-3', className)}>
-      <div
-        className={cn(
-          'flex items-stretch gap-2',
-          // WHY: Keep a single row on narrow phones — flex ratio carries hierarchy, not wrap.
-          'flex-nowrap'
-        )}
-      >
-        {hasSecondary ? (
-          <div className="flex min-w-0 flex-1 items-stretch [&_button]:h-12 [&_button]:w-full">
+      {hasSecondary ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div
+            className={cn(
+              'min-w-0 [&_button]:h-12 [&_button]:w-full',
+              '[&_button]:px-2.5 [&_button]:text-xs sm:[&_button]:px-3.5 sm:[&_button]:text-sm',
+              '[&_button]:gap-1.5'
+            )}
+          >
             {secondary}
           </div>
-        ) : null}
-        <div className={cn('min-w-0', hasSecondary ? 'flex-[1.35]' : 'w-full')}>
-          <AssessmentWriteToRadarButton {...writeProps} className="w-full" />
+          <div className="min-w-0">
+            <AssessmentWriteToRadarButton
+              {...writeProps}
+              className={ASSESSMENT_RADAR_CTA_DUAL_BTN_CLASS}
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <AssessmentWriteToRadarButton {...writeProps} className="w-full" />
+      )}
       {status}
     </div>
   );

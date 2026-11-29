@@ -24,7 +24,7 @@ vi.mock('react-i18next', () => ({
       if (key === 'assessment.breakthrough.closeAria') return 'Close';
       if (key === 'assessment.breakthrough.kicker') return 'Axis Breakthrough';
       if (key === 'assessment.breakthrough.confirmDismiss') return 'CONFIRM';
-      if (key === 'aesthetic.singleLeaf.generateReport') return 'Generate Event Report';
+      if (key === 'aesthetic.singleLeaf.generateReport') return 'Event Report';
       if (key === 'assessment.breakthrough.syncMenu') return 'SYNC';
       if (key === 'assessment.breakthrough.syncBtn') return 'Sync Dashboard';
       if (key === 'assessment.breakthrough.syncDashboardThenArena') return 'Sync global ladder';
@@ -950,7 +950,7 @@ describe('PerformanceBreakthroughModal club dispatch modal', () => {
       '[data-testid="breakthrough-generate-single-leaf"]'
     ) as HTMLButtonElement | null;
     expect(reportBtn).not.toBeNull();
-    expect(reportBtn?.textContent).toContain('Generate Event Report');
+    expect(reportBtn?.textContent).toContain('Event Report');
 
     act(() => {
       reportBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));

@@ -91,7 +91,7 @@
     "viewCalculationDetails": "View details",
     "hideCalculationDetails": "Hide calculation details",
     "calculateRadarAction": "Calculate ➔",
-    "writeToRadarAction": "Write to Radar ➔",
+    "writeToRadarAction": "Sync Radar ➔",
     "hallSpectrum": {
       "title": "{{axisTitle}} · Hall Ladder",
       "closeAria": "Close hall ladder",

@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => {
       if (key === 'assessment.calculateRadarAction') return 'Calculate ➔';
-      if (key === 'assessment.writeToRadarAction') return 'Write to Radar ➔';
+      if (key === 'assessment.writeToRadarAction') return 'Sync Radar ➔';
       return key;
     },
   }),
@@ -58,7 +58,7 @@ describe('AssessmentWriteToRadarButton', () => {
       root.render(<AssessmentWriteToRadarButton hasScore />);
     });
 
-    expect(container.querySelector('button')?.textContent).toBe('Write to Radar ➔');
+    expect(container.querySelector('button')?.textContent).toBe('Sync Radar ➔');
   });
 
   it('honors disabled state', () => {

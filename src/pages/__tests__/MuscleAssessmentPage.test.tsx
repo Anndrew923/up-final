@@ -77,7 +77,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       if (key === 'assessment.calculateRadarAction') return 'Calculate ➔';
-      if (key === 'assessment.writeToRadarAction') return 'Write to Radar ➔';
+      if (key === 'assessment.writeToRadarAction') return 'Sync Radar ➔';
       if (key === 'assessment.axis.muscleMass') return 'Build';
       if (key === 'muscle.standardsInfo.dualSovereignPreamble') {
         return `Ceiling ${String(options?.maleMax)}/${String(options?.femaleMax)}`;

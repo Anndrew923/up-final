@@ -8,9 +8,9 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) =>
       key === 'assessment.writeToRadarAction'
-        ? '寫入雷達 ➔'
+        ? 'Sync Radar ➔'
         : key === 'assessment.calculateRadarAction'
-          ? '計算雷達分數'
+          ? 'Calculate ➔'
           : key,
   }),
 }));
@@ -41,24 +41,26 @@ describe('AssessmentRadarCtaRow', () => {
       root.render(<AssessmentRadarCtaRow hasScore={false} onClick={vi.fn()} />);
     });
 
-    expect(container.textContent).toContain('計算雷達分數');
+    expect(container.textContent).toContain('Calculate ➔');
     expect(container.querySelectorAll('button')).toHaveLength(1);
   });
 
-  it('places secondary report beside primary Write-to-Radar', () => {
+  it('places secondary report beside primary Sync Radar in equal columns', () => {
     act(() => {
       root.render(
         <AssessmentRadarCtaRow
           hasScore
           onClick={vi.fn()}
-          secondary={<button type="button">生成專項戰報</button>}
+          secondary={<button type="button">Event Report</button>}
         />
       );
     });
 
     const buttons = container.querySelectorAll('button');
     expect(buttons).toHaveLength(2);
-    expect(container.textContent).toContain('生成專項戰報');
-    expect(container.textContent).toContain('寫入雷達');
+    expect(container.textContent).toContain('Event Report');
+    expect(container.textContent).toContain('Sync Radar');
+    const grid = container.querySelector('.grid.grid-cols-2');
+    expect(grid).not.toBeNull();
   });
 });

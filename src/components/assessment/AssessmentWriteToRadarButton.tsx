@@ -8,7 +8,7 @@ import { cn } from '../../lib/cn';
  * screens never restate the axis. Copy tracks clear-on-edit: calculate until preview, then write.
  */
 export const ASSESSMENT_WRITE_TO_RADAR_BTN_CLASS =
-  'h-12 w-full rounded-xl bg-amber-500 text-center text-sm font-bold tracking-tight text-black shadow-lg shadow-amber-500/25 transition duration-150 hover:bg-amber-400 active:scale-[0.985] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-12 w-full items-center justify-center rounded-xl bg-amber-500 text-center text-sm font-bold tracking-tight text-black shadow-lg shadow-amber-500/25 transition duration-150 hover:bg-amber-400 active:scale-[0.985] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:pointer-events-none disabled:opacity-40';
 
 export type AssessmentWriteToRadarButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,

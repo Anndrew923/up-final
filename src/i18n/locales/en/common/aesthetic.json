@@ -188,7 +188,7 @@
       }
     },
     "singleLeaf": {
-      "generateReport": "Generate Event Report",
+      "generateReport": "Event Report",
       "unavailable": "No valid score for this event yet. Calculate first.",
       "rawMetricLabel": "RAW METRIC",
       "upRatingLabel": "UP RATING",
