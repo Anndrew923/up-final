@@ -24,11 +24,24 @@ export interface RevenueCatEntitlementSnapshot {
 
 /** Discriminated purchase outcome — never silent-null on missing offerings. */
 export type PurchaseRevenueCatProResult =
-  | { ok: true; snapshot: RevenueCatEntitlementSnapshot }
+  | { ok: true; snapshot: RevenueCatEntitlementSnapshot; customerInfo: CustomerInfo }
   | {
       ok: false;
       reason: 'not-configured' | 'no-offerings' | 'no-package';
     };
+
+export type RestoreRevenueCatResult = {
+  snapshot: RevenueCatEntitlementSnapshot;
+  customerInfo: CustomerInfo;
+};
+
+/** Localized StoreKit / Play price strings for Paywall cards (null when offerings unavailable). */
+export type ProOfferingPriceStrings = {
+  monthly: string | null;
+  annual: string | null;
+  /** Annual plan's per-month equivalent from the store (`pricePerMonthString`). */
+  annualPerMonth: string | null;
+};
 
 let configuredForUser: string | null = null;
 let configureInFlight: Promise<boolean> | null = null;
@@ -56,7 +69,8 @@ function defaultPackageId(): string {
   return env('VITE_RC_PACKAGE_ID') || PRO_SUBSCRIPTION_PLANS.monthly.packageId;
 }
 
-function parseEntitlement(info: CustomerInfo): RevenueCatEntitlementSnapshot {
+/** Parse RC `CustomerInfo` into the lightweight entitlement snapshot used by the store. */
+export function parseEntitlement(info: CustomerInfo): RevenueCatEntitlementSnapshot {
   const id = entitlementId();
   const active = info.entitlements.active?.[id];
   if (!active) {
@@ -115,13 +129,85 @@ export async function logInRevenueCatUser(appUserId: string): Promise<void> {
   }
 }
 
-export async function fetchRevenueCatEntitlement(
+export async function fetchRevenueCatCustomerInfo(
   appUserId: string
-): Promise<RevenueCatEntitlementSnapshot | null> {
+): Promise<CustomerInfo | null> {
   const ok = await ensureRevenueCatConfigured(appUserId);
   if (!ok) return null;
   const { customerInfo } = await Purchases.getCustomerInfo();
-  return parseEntitlement(customerInfo);
+  return customerInfo;
+}
+
+export async function fetchRevenueCatEntitlement(
+  appUserId: string
+): Promise<RevenueCatEntitlementSnapshot | null> {
+  const info = await fetchRevenueCatCustomerInfo(appUserId);
+  return info ? parseEntitlement(info) : null;
+}
+
+/**
+ * Fetch current offering packages for Paywall localized `priceString` binding.
+ * WHY: ASC/Play sheet currency must match on-screen copy — never hardcode USD/$1.99.
+ */
+export async function fetchProOfferingPackages(
+  appUserId: string
+): Promise<ProOfferingPriceStrings> {
+  const empty: ProOfferingPriceStrings = {
+    monthly: null,
+    annual: null,
+    annualPerMonth: null,
+  };
+  const ok = await ensureRevenueCatConfigured(appUserId);
+  if (!ok) return empty;
+
+  try {
+    const offerings = await Purchases.getOfferings();
+    const current = offerings.current;
+    if (!current) return empty;
+
+    const monthlyPkg = resolvePurchasePackage(
+      current,
+      PRO_SUBSCRIPTION_PLANS.monthly.packageId
+    );
+    const annualPkg = resolvePurchasePackage(
+      current,
+      PRO_SUBSCRIPTION_PLANS.annual.packageId
+    );
+
+    return {
+      monthly: monthlyPkg?.product?.priceString?.trim() || null,
+      annual: annualPkg?.product?.priceString?.trim() || null,
+      annualPerMonth: annualPkg?.product?.pricePerMonthString?.trim() || null,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('[revenuecat] fetchProOfferingPackages failed', { message });
+    return empty;
+  }
+}
+
+/**
+ * Attach a CustomerInfo update listener; returns an idempotent disposer.
+ * WHY: Backup sync path when StoreKit pushes entitlement changes outside purchase/restore awaits.
+ */
+export async function attachRevenueCatCustomerInfoListener(
+  onUpdate: (customerInfo: CustomerInfo) => void
+): Promise<() => void> {
+  if (!isRevenueCatNativeBillingAvailable()) return () => {};
+  try {
+    const listenerId = await Purchases.addCustomerInfoUpdateListener((customerInfo) => {
+      onUpdate(customerInfo);
+    });
+    return () => {
+      void Purchases.removeCustomerInfoUpdateListener({ listenerToRemove: listenerId }).catch(
+        () => undefined
+      );
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn('[revenuecat] addCustomerInfoUpdateListener failed', { message });
+    return () => {};
+  }
 }
 
 function resolvePackageId(planId?: ProSubscriptionPlanId | string | null): string {
@@ -221,16 +307,23 @@ export async function purchaseRevenueCatPro(
   void hapticService.triggerProPurchaseIntent();
 
   const result = await Purchases.purchasePackage({ aPackage: targetPackage });
-  return { ok: true, snapshot: parseEntitlement(result.customerInfo) };
+  return {
+    ok: true,
+    customerInfo: result.customerInfo,
+    snapshot: parseEntitlement(result.customerInfo),
+  };
 }
 
 export async function restoreRevenueCatPurchases(
   appUserId: string
-): Promise<RevenueCatEntitlementSnapshot | null> {
+): Promise<RestoreRevenueCatResult | null> {
   const ok = await ensureRevenueCatConfigured(appUserId);
   if (!ok) return null;
   const result = await Purchases.restorePurchases();
-  return parseEntitlement(result.customerInfo);
+  return {
+    customerInfo: result.customerInfo,
+    snapshot: parseEntitlement(result.customerInfo),
+  };
 }
 
 /** Dashboard / analytics tag only — not the commission ledger SSOT. */

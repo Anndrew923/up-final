@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   PRO_SUBSCRIPTION_PLANS,
+  resolvePaywallDisplayPrices,
   type ProSubscriptionPlanId,
 } from '../../config/proSubscriptionPlans';
 
@@ -9,6 +10,13 @@ export interface JoinArenaPlanPickerProps {
   selected: ProSubscriptionPlanId;
   onSelect: (plan: ProSubscriptionPlanId) => void;
   disabled?: boolean;
+  /** Store-localized price strings from RevenueCat (`pkg.product.priceString`). */
+  priceMonthly?: string | null;
+  priceAnnual?: string | null;
+  /** Annual plan's store `pricePerMonthString` for the savings hint. */
+  priceAnnualPerMonth?: string | null;
+  /** True while offerings are still loading — show placeholders instead of USD fallback. */
+  pricesLoading?: boolean;
 }
 
 /**
@@ -19,8 +27,20 @@ const JoinArenaPlanPicker: FC<JoinArenaPlanPickerProps> = ({
   selected,
   onSelect,
   disabled = false,
+  priceMonthly = null,
+  priceAnnual = null,
+  priceAnnualPerMonth = null,
+  pricesLoading = false,
 }) => {
   const { t } = useTranslation('arena');
+  const display = resolvePaywallDisplayPrices({
+    monthly: priceMonthly,
+    annual: priceAnnual,
+  });
+  // WHY: Prefer store `pricePerMonthString`; marketing fallback keeps the same "$X.XX USD" token shape as card prices.
+  const annualHintMonthly =
+    priceAnnualPerMonth?.trim() ||
+    `$${PRO_SUBSCRIPTION_PLANS.annual.monthlyEquivalentUsd.toFixed(2)} USD`;
 
   const cards: Array<{
     id: ProSubscriptionPlanId;
@@ -31,16 +51,18 @@ const JoinArenaPlanPicker: FC<JoinArenaPlanPickerProps> = ({
   }> = [
     {
       id: 'annual',
-      price: `$${PRO_SUBSCRIPTION_PLANS.annual.priceUsd.toFixed(2)}`,
+      price: pricesLoading ? '…' : display.annual,
       period: t('planAnnualPeriod'),
       badge: t('planAnnualBadge', { percent: PRO_SUBSCRIPTION_PLANS.annual.savingsPercent }),
-      hint: t('planAnnualHint', {
-        monthly: PRO_SUBSCRIPTION_PLANS.annual.monthlyEquivalentUsd.toFixed(2),
-      }),
+      hint: pricesLoading
+        ? undefined
+        : t('planAnnualHint', {
+            monthly: annualHintMonthly,
+          }),
     },
     {
       id: 'monthly',
-      price: `$${PRO_SUBSCRIPTION_PLANS.monthly.priceUsd.toFixed(2)}`,
+      price: pricesLoading ? '…' : display.monthly,
       period: t('planMonthlyPeriod'),
     },
   ];

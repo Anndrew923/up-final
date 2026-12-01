@@ -115,8 +115,8 @@
           "body": "Score readouts on the Six-Axis Radar."
         }
       },
-      "price": "${{monthly}} USD / mo · ${{annual}} USD / yr",
-      "cta": "Go Pro · ${{annual}} USD / yr",
+      "price": "{{monthly}} / mo · {{annual}} / yr",
+      "cta": "Go Pro · {{annual}} / yr",
       "dismiss": "Not now",
       "busy": "Authorizing…",
       "billingFail": "Billing failed — retry or restore purchases in Settings."

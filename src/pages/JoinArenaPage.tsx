@@ -21,8 +21,12 @@ import {
 } from '../config/proSubscriptionPlans';
 import { hasCoreAccess, isValidActiveProExpiry } from '../logic/core/entitlement';
 import { resolveIdentityInitial } from '../logic/core/identity';
-import { mapPurchaseProFailureToUi } from '../logic/core/purchaseProUiFailure';
+import {
+  isSilentPurchaseDismissal,
+  mapPurchaseProFailureToUi,
+} from '../logic/core/purchaseProUiFailure';
 import { useGenesisSeatSummary } from '../hooks/useGenesisSeatSummary';
+import { useProOfferingPrices } from '../hooks/useProOfferingPrices';
 import { useRestorePurchases } from '../hooks/useRestorePurchases';
 import { useUiGate } from '../hooks/useUiGate';
 import { formatGenesisSeatSummaryCopy } from '../lib/genesisSeatSummaryCopy';
@@ -86,6 +90,7 @@ const JoinArenaPage: FC = () => {
     canRestore,
     restorePurchases,
   } = useRestorePurchases({ enabled: !authBusy && !billingBusy });
+  const offeringPrices = useProOfferingPrices();
 
   const isPro = useEntitlementStore((s) => s.isPro);
   const isGenesisEarlyBird = useEntitlementStore((s) => s.isGenesisEarlyBird === true);
@@ -155,6 +160,8 @@ const JoinArenaPage: FC = () => {
       }
       const result = await purchaseProSubscription(selectedPlan);
       if (!result.ok) {
+        // WHY: User dismissed StoreKit — silent return; busy cleared in finally.
+        if (isSilentPurchaseDismissal(result.reason)) return;
         setResultModal({
           open: true,
           kind: 'failure',
@@ -280,6 +287,10 @@ const JoinArenaPage: FC = () => {
             selected={selectedPlan}
             onSelect={setSelectedPlan}
             disabled={billingBusy || authBusy}
+            priceMonthly={offeringPrices.monthly}
+            priceAnnual={offeringPrices.annual}
+            priceAnnualPerMonth={offeringPrices.annualPerMonth}
+            pricesLoading={offeringPrices.loading}
           />
         ) : null}
 

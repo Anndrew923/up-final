@@ -52,11 +52,22 @@ export interface EntitlementStore extends EntitlementState {
    */
   isRefreshing: boolean;
   hydrateEntitlement(payload: Partial<EntitlementState>): void;
+  /**
+   * Re-run local clock normalization without touching RC/Firestore.
+   * WHY: Foreground resume must drop elapsed Pro even when network refresh is throttled.
+   */
+  revalidateLocalEntitlementClock(): void;
   /** Single path for RevenueCat purchase / restore / refresh outcomes. */
   applyRevenueCatEntitlement(snapshot: RevenueCatEntitlementSnapshot): void;
   /**
+   * Arm the post-charge reconcile shield after a local RC unlock.
+   * WHY: Dual-track UI unlocks before Firestore confirms — cooldown blocks stale inactive
+   * RC snapshots from wiping Pro during the cloud hard-sync window.
+   */
+  armProPurchaseCooldown(): void;
+  /**
    * Inject Firestore-confirmed Pro after hard-sync (optionally arm purchase cooldown).
-   * WHY: Local UI unlocks only from server SSOT, never from a raw RC callback alone.
+   * WHY: Cloud SSOT mirror after background hard-sync; UI may already be unlocked from RC.
    */
   commitServerProEntitlement(payload: ServerProEntitlementCommit): void;
   /**
@@ -264,6 +275,9 @@ export const useEntitlementStore = create<EntitlementStore>((set) => ({
       })
     );
   },
+  revalidateLocalEntitlementClock() {
+    set((state) => normalizeEntitlementState(state));
+  },
   applyRevenueCatEntitlement(snapshot) {
     set((state) => {
       // WHY: Stale inactive RC reads must not downgrade Firestore-hydrated cross-platform Pro.
@@ -283,6 +297,14 @@ export const useEntitlementStore = create<EntitlementStore>((set) => ({
         ...snapshotToEntitlementPatch(snapshot, state),
       });
     });
+  },
+  armProPurchaseCooldown() {
+    set((state) =>
+      normalizeEntitlementState({
+        ...state,
+        proPurchaseCooldownUntil: new Date(Date.now() + PRO_PURCHASE_COOLDOWN_MS).toISOString(),
+      })
+    );
   },
   commitServerProEntitlement(payload) {
     set((state) => {

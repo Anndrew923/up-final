@@ -33,7 +33,7 @@
   "planMonthlyPeriod": "/ 月",
   "planAnnualPeriod": "/ 年",
   "planAnnualBadge": "現省 {{percent}}%",
-  "planAnnualHint": "平均每月約 ${{monthly}}",
+  "planAnnualHint": "平均每月約 {{monthly}}",
   "promoCodeLink": "✦ 持有專屬邀請碼？",
   "promoCodeEnterHint": "輸入代碼",
   "promoCodeTitle": "輸入邀請碼",

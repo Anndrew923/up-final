@@ -13,6 +13,7 @@ export type PurchaseProFailureReason =
   | 'no-receipt'
   | 'invalid-expiry'
   | 'sync-failed'
+  | 'cancelled'
   | 'failed';
 
 export type PurchaseProUiFailureReason =
@@ -40,7 +41,15 @@ export function mapPurchaseProFailureToUi(
       return 'sync-failed';
     case 'no-offerings':
       return 'no-offerings';
+    case 'cancelled':
+      // WHY: Caller must treat cancel as silent — mapper falls through only if mis-wired.
+      return 'billing';
     default:
       return 'billing';
   }
+}
+
+/** User dismissed StoreKit/Play sheet — no failure modal. */
+export function isSilentPurchaseDismissal(reason: PurchaseProFailureReason): boolean {
+  return reason === 'cancelled';
 }

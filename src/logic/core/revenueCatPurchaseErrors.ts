@@ -48,6 +48,53 @@ export function isProductAlreadyPurchasedError(error: unknown): boolean {
   return false;
 }
 
+/**
+ * Detect user-dismissed StoreKit / Play purchase sheets.
+ * WHY: Cancel must never surface as a billing-failure modal — silent return + clear busy.
+ */
+export function isPurchaseCancelledError(error: unknown): boolean {
+  if (error == null) return false;
+
+  if (typeof error === 'object') {
+    const record = error as Record<string, unknown>;
+    if (record.userCancelled === true) return true;
+
+    const codeCandidates = [record.code, record.errorCode, record.error_code, record.readableErrorCode];
+    for (const code of codeCandidates) {
+      if (code == null) continue;
+      const normalized = String(code).toUpperCase().replace(/[\s-]/g, '_');
+      if (
+        normalized.includes('PURCHASE_CANCELLED') ||
+        normalized.includes('PURCHASE_CANCELED') ||
+        normalized.includes('USER_CANCELLED') ||
+        normalized.includes('USER_CANCELED') ||
+        normalized === '1' // PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR
+      ) {
+        return true;
+      }
+    }
+
+    const messageCandidates = [record.message, record.underlyingErrorMessage];
+    for (const message of messageCandidates) {
+      if (typeof message === 'string' && matchesPurchaseCancelledText(message)) {
+        return true;
+      }
+    }
+
+    if (record.info && typeof record.info === 'object') {
+      return isPurchaseCancelledError(record.info);
+    }
+    if (record.userInfo && typeof record.userInfo === 'object') {
+      return isPurchaseCancelledError(record.userInfo);
+    }
+    if (record.cause && typeof record.cause === 'object') {
+      return isPurchaseCancelledError(record.cause);
+    }
+  }
+
+  return matchesPurchaseCancelledText(String(error));
+}
+
 function matchesAlreadyPurchasedText(text: string): boolean {
   const lower = text.toLowerCase();
   return (
@@ -57,5 +104,18 @@ function matchesAlreadyPurchasedText(text: string): boolean {
     lower.includes('item already owned') ||
     lower.includes('productalreadypurchased') ||
     lower.includes('product_already_purchased')
+  );
+}
+
+function matchesPurchaseCancelledText(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    lower.includes('purchase_cancelled') ||
+    lower.includes('purchase_canceled') ||
+    lower.includes('purchase cancelled') ||
+    lower.includes('purchase canceled') ||
+    lower.includes('user cancelled') ||
+    lower.includes('user canceled') ||
+    lower.includes('usercancelled')
   );
 }

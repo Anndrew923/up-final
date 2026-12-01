@@ -23,15 +23,33 @@ export type ProSubscriptionPlanId = keyof typeof PRO_SUBSCRIPTION_PLANS;
 export const DEFAULT_PRO_SUBSCRIPTION_PLAN: ProSubscriptionPlanId = 'annual';
 
 /**
- * i18n interpolation bag for Dyno / marketing paywalls when store `priceString` is absent.
- * WHY: One formatter so UI cannot re-hardcode stale $1.00 / NT$30 while SKUs stay unchanged.
+ * Marketing USD fallbacks when store `priceString` is absent (web / offerings miss).
+ * WHY: Templates no longer prepend `$` / append `USD` — these strings are complete display tokens.
  */
 export function resolveProPaywallPriceVars(): {
   readonly monthly: string;
   readonly annual: string;
 } {
   return {
-    monthly: PRO_SUBSCRIPTION_PLANS.monthly.priceUsd.toFixed(2),
-    annual: PRO_SUBSCRIPTION_PLANS.annual.priceUsd.toFixed(2),
+    monthly: `$${PRO_SUBSCRIPTION_PLANS.monthly.priceUsd.toFixed(2)} USD`,
+    annual: `$${PRO_SUBSCRIPTION_PLANS.annual.priceUsd.toFixed(2)} USD`,
+  };
+}
+
+/**
+ * Prefer store-localized `priceString`; fall back to marketing USD tokens.
+ * Loading surfaces should pass null and show a placeholder instead of calling this.
+ */
+export function resolvePaywallDisplayPrices(store?: {
+  monthly?: string | null;
+  annual?: string | null;
+}): {
+  readonly monthly: string;
+  readonly annual: string;
+} {
+  const fallback = resolveProPaywallPriceVars();
+  return {
+    monthly: store?.monthly?.trim() || fallback.monthly,
+    annual: store?.annual?.trim() || fallback.annual,
   };
 }

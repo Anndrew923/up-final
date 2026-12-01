@@ -41,6 +41,9 @@ export interface DynoIntelBottomSheetProps {
   paywallRestoreBusy: boolean;
   paywallRestoreDisabled: boolean;
   paywallRestoreStatus: RestorePurchasesStatus;
+  paywallPriceMonthly?: string | null;
+  paywallPriceAnnual?: string | null;
+  paywallPricesLoading?: boolean;
   consoleLabel: string;
   remaining: number;
   limit: number;
@@ -74,6 +77,9 @@ const DynoIntelBottomSheet: FC<DynoIntelBottomSheetProps> = ({
   paywallRestoreBusy,
   paywallRestoreDisabled,
   paywallRestoreStatus,
+  paywallPriceMonthly = null,
+  paywallPriceAnnual = null,
+  paywallPricesLoading = false,
   consoleLabel,
   remaining,
   limit,
@@ -220,6 +226,9 @@ const DynoIntelBottomSheet: FC<DynoIntelBottomSheetProps> = ({
             restoreBusy={paywallRestoreBusy}
             restoreDisabled={paywallRestoreDisabled}
             restoreStatus={paywallRestoreStatus}
+            priceMonthly={paywallPriceMonthly}
+            priceAnnual={paywallPriceAnnual}
+            pricesLoading={paywallPricesLoading}
           />
         ) : (
           <>

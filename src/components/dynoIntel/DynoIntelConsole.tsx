@@ -11,6 +11,7 @@ import { useDynoIntelQuota } from '../../hooks/useDynoIntelQuota';
 import { useDynoIntelSheet } from '../../hooks/useDynoIntelSheet';
 import { useDynoIntelSuggestions } from '../../hooks/useDynoIntelSuggestions';
 import { useDynoRouteContext } from '../../hooks/useDynoRouteContext';
+import { useProOfferingPrices } from '../../hooks/useProOfferingPrices';
 import { useRestorePurchases } from '../../hooks/useRestorePurchases';
 import {
   canUseDynoIntelFull,
@@ -33,6 +34,7 @@ import type { DynoIntelMode } from '../../logic/core/dynoIntelTypes';
 import { pushAndroidBackDismiss } from '../../lib/androidBackDismissStack';
 import { navigateFromUiGate } from '../../lib/uiGateNavigation';
 import { joinArenaPath } from '../../lib/joinArenaNavigation';
+import { isSilentPurchaseDismissal } from '../../logic/core/purchaseProUiFailure';
 import { purchaseProSubscription } from '../../services/subscriptionService';
 import { useAuthStore } from '../../stores/authStore';
 import { useDynoIntelLogStore } from '../../stores/dynoIntelLogStore';
@@ -87,6 +89,7 @@ const DynoIntelConsole = () => {
     canRestore: canRestorePaywallPurchases,
     restorePurchases: restorePaywallPurchases,
   } = useRestorePurchases({ enabled: !paywallBusy });
+  const offeringPrices = useProOfferingPrices();
 
   const resolveBaseContext = useCallback(() => {
     const locale = i18n.language === 'zh-Hant' ? 'zh-Hant' : 'en';
@@ -326,6 +329,18 @@ const DynoIntelConsole = () => {
     setPaywallBillingError(false);
   }, [clearPendingLaunch]);
 
+  const enterChatAfterProUnlock = useCallback(() => {
+    // WHY: Dual-track already unlocked via syncCustomerInfo — do not refreshEntitlement()
+    // here or a lagging RC snapshot can race-overwrite the new Pro grant.
+    setSheetView('chat');
+    // WHY: Spectrum decode must not flash under a restored prior log after subscribe/restore.
+    if (useDynoIntelLaunchStore.getState().pendingPrompt) {
+      clearChat();
+    } else {
+      restoreLatestLog();
+    }
+  }, [clearChat, restoreLatestLog]);
+
   const handlePaywallSubscribe = useCallback(async () => {
     if (paywallRestoreBusy) return;
     setPaywallBillingError(false);
@@ -333,6 +348,8 @@ const DynoIntelConsole = () => {
     try {
       const result = await purchaseProSubscription();
       if (!result.ok) {
+        // WHY: User dismissed StoreKit — silent; busy cleared in finally.
+        if (isSilentPurchaseDismissal(result.reason)) return;
         // WHY: Native RC configured but offerings/purchase unavailable — escalate with returnTo.
         if (result.reason === 'billing-unavailable' || result.reason === 'no-offerings') {
           openJoinArenaProFunnel();
@@ -341,19 +358,20 @@ const DynoIntelConsole = () => {
         setPaywallBillingError(true);
         return;
       }
-      // WHY: Hard-sync purchase already committed Firestore SSOT into the store — do not
-      // refreshEntitlement() here or a lagging RC snapshot can race-overwrite the new Pro grant.
-      setSheetView('chat');
-      // WHY: Spectrum decode must not flash under a restored prior log after subscribe.
-      if (useDynoIntelLaunchStore.getState().pendingPrompt) {
-        clearChat();
-      } else {
-        restoreLatestLog();
-      }
+      enterChatAfterProUnlock();
     } finally {
       setPaywallBusy(false);
     }
-  }, [clearChat, openJoinArenaProFunnel, paywallRestoreBusy, restoreLatestLog]);
+  }, [enterChatAfterProUnlock, openJoinArenaProFunnel, paywallRestoreBusy]);
+
+  const handlePaywallRestore = useCallback(async () => {
+    await restorePaywallPurchases();
+    // WHY: Restore success must leave paywall the same way subscribe does — dual-track unlocks
+    // immediately, so sticking on the upgrade sheet looks like a failed restore.
+    if (useEntitlementStore.getState().isPro) {
+      enterChatAfterProUnlock();
+    }
+  }, [enterChatAfterProUnlock, restorePaywallPurchases]);
 
   const handleSubmitQuestion = useCallback(
     (question: string) => {
@@ -413,11 +431,14 @@ const DynoIntelConsole = () => {
         onPaywallDismiss={handlePaywallDismiss}
         onPaywallBeforePrivacyNavigate={handleSheetClose}
         onPaywallRestorePurchases={() => {
-          void restorePaywallPurchases();
+          void handlePaywallRestore();
         }}
         paywallRestoreBusy={paywallRestoreBusy}
         paywallRestoreDisabled={!canRestorePaywallPurchases}
         paywallRestoreStatus={paywallRestoreStatus}
+        paywallPriceMonthly={offeringPrices.monthly}
+        paywallPriceAnnual={offeringPrices.annual}
+        paywallPricesLoading={offeringPrices.loading}
         consoleLabel={consoleLabel}
         remaining={quota.remaining}
         limit={quota.limit}

@@ -33,7 +33,7 @@
   "planMonthlyPeriod": "/ month",
   "planAnnualPeriod": "/ year",
   "planAnnualBadge": "Save {{percent}}%",
-  "planAnnualHint": "About ${{monthly}} / month",
+  "planAnnualHint": "About {{monthly}} / month",
   "promoCodeLink": "Have an invite code?",
   "promoCodeEnterHint": "Enter code",
   "promoCodeTitle": "Enter invite code",

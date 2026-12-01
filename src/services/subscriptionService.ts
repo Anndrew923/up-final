@@ -1,5 +1,9 @@
+import type { CustomerInfo } from '@revenuecat/purchases-capacitor';
 import { hasCoreAccess, hasProAccess, isValidActiveProExpiry } from '../logic/core/entitlement';
-import { isProductAlreadyPurchasedError } from '../logic/core/revenueCatPurchaseErrors';
+import {
+  isProductAlreadyPurchasedError,
+  isPurchaseCancelledError,
+} from '../logic/core/revenueCatPurchaseErrors';
 import type { PurchaseProFailureReason } from '../logic/core/purchaseProUiFailure';
 import {
   DEFAULT_PRO_SUBSCRIPTION_PLAN,
@@ -11,9 +15,11 @@ import { useEntitlementStore } from '../stores/entitlementStore';
 import { loadPersistedEntitlement } from './entitlementPersistenceService';
 import { hapticService } from './hapticService';
 import {
+  fetchRevenueCatCustomerInfo,
   isRevenueCatConfiguredFromEnv,
   isRevenueCatNativeBillingAvailable,
   logInRevenueCatUser,
+  parseEntitlement,
   purchaseRevenueCatPro,
   readLocallySyncedReferrer,
   restoreRevenueCatPurchases,
@@ -37,7 +43,11 @@ export type PurchaseProResult =
       reason: PurchaseProFailureReason;
     };
 
-/** Discrete restore outcomes for precise Settings / purchase UI copy. */
+/**
+ * Discrete restore outcomes for precise Settings / purchase UI copy.
+ * NOTE: `sync_failed` is retained for mapper/i18n compatibility. Dual-track restore unlocks
+ * from RC immediately and backgrounds hard-sync, so the UI path no longer returns it.
+ */
 export type RestorePurchasesOutcome =
   | 'restored'
   | 'no_receipt'
@@ -68,8 +78,8 @@ function buildSimulatedProSnapshot(
 }
 
 /**
- * WHY: Require active + future expiry before any hard-sync attempt so we never
- * celebrate a charge that cannot produce a durable `proExpiresAt` on Firestore.
+ * WHY: Require active + future expiry before celebrating a durable Pro grant so we never
+ * unlock from a charge that cannot produce a valid `proExpiresAt`.
  */
 function isHardSyncEligibleSnapshot(snapshot: RevenueCatEntitlementSnapshot): boolean {
   return snapshot.active === true && isValidActiveProExpiry(snapshot.expiresDate);
@@ -115,9 +125,39 @@ function restoreFail(
 }
 
 /**
- * Blocking hard-sync with bounded retries.
- * WHY: Require explicit server-side Firestore write confirmation before unlocking
- * local UI to keep Firestore as the single source of truth and avoid stale RC snapshot races.
+ * Single source of truth for applying a RevenueCat `CustomerInfo` into React state + local cache.
+ *
+ * Design Intent (WHY):
+ * 不依賴非同步 Listener 推播；交易回傳當下同步更新 React 狀態樹與本地快取，
+ * 避免使用者返回主控台時顯示過期未解鎖狀態。Firestore hard-sync 可背景進行，但不得阻塞此路徑。
+ *
+ * Gate: active-without-valid-expiry is **never** written. Writing it would normalize to
+ * `expired`, optionally arm a false cooldown, and let listener races wipe a valid Pro grant.
+ */
+export function syncCustomerInfo(
+  customerInfo: CustomerInfo,
+  options: { armPurchaseCooldown?: boolean } = {}
+): RevenueCatEntitlementSnapshot {
+  const snapshot = parseEntitlement(customerInfo);
+  if (snapshot.active && !isValidActiveProExpiry(snapshot.expiresDate)) {
+    logEntitlementSync('rc-sync-skipped-invalid-expiry', {
+      productIdentifier: snapshot.productIdentifier,
+    });
+    return snapshot;
+  }
+
+  useEntitlementStore.getState().applyRevenueCatEntitlement(snapshot);
+  // WHY: Dual-track unlocks UI before Firestore confirms — arm cooldown so lagging inactive
+  // RC reconcile cannot wipe the badge during the cloud hard-sync window.
+  if (options.armPurchaseCooldown && isHardSyncEligibleSnapshot(snapshot)) {
+    useEntitlementStore.getState().armProPurchaseCooldown();
+  }
+  return snapshot;
+}
+
+/**
+ * Blocking hard-sync with bounded retries (used by simulation + background dual-track).
+ * WHY: Firestore remains cloud SSOT for ladder/Dyno; UI no longer awaits this on native RC.
  */
 async function awaitHardSyncProEntitlement(
   source: 'revenuecat' | 'client-simulation',
@@ -158,6 +198,43 @@ function commitConfirmedProLocally(
   });
 }
 
+/**
+ * Coalesce concurrent background hard-syncs per uid.
+ * WHY: purchase + already-purchased + restore can overlap; duplicate activate calls burn Firestore.
+ */
+let backgroundHardSyncUid: string | null = null;
+
+/** Fire-and-forget cloud mirror after local RC unlock — never blocks Paywall dismiss. */
+function scheduleBackgroundHardSync(
+  snapshot: RevenueCatEntitlementSnapshot,
+  purchaserUid: string,
+  options: { armPurchaseCooldown: boolean }
+): void {
+  if (backgroundHardSyncUid === purchaserUid) {
+    logEntitlementSync('background-hard-sync-coalesced', { uid: purchaserUid });
+    return;
+  }
+  backgroundHardSyncUid = purchaserUid;
+  void (async () => {
+    try {
+      const synced = await awaitHardSyncProEntitlement('revenuecat', snapshot, purchaserUid);
+      if (!synced) {
+        logEntitlementSync('background-hard-sync-unconfirmed', {
+          uid: purchaserUid,
+          productIdentifier: snapshot.productIdentifier,
+        });
+        return;
+      }
+      if (useAuthStore.getState().uid !== purchaserUid) return;
+      commitConfirmedProLocally(synced, options);
+    } finally {
+      if (backgroundHardSyncUid === purchaserUid) {
+        backgroundHardSyncUid = null;
+      }
+    }
+  })();
+}
+
 function mapRestoreFailureToPurchaseReason(outcome: RestorePurchasesOutcome): PurchaseProResult {
   if (outcome === 'no_receipt') {
     return { ok: false, reason: 'no-receipt' };
@@ -176,6 +253,24 @@ function mapRestoreFailureToPurchaseReason(outcome: RestorePurchasesOutcome): Pu
  * deadlocks when app re-installs match store purchase state but lack local/Firestore snapshot.
  */
 async function restoreAfterAlreadyPurchased(): Promise<PurchaseProResult> {
+  const userId = useAuthStore.getState().uid;
+  // WHY: "目前已訂閱" often means CustomerInfo is already active — refresh before full restore.
+  if (userId && isRevenueCatNativeBillingAvailable()) {
+    try {
+      const fresh = await fetchRevenueCatCustomerInfo(userId);
+      if (fresh) {
+        const snapshot = syncCustomerInfo(fresh, { armPurchaseCooldown: true });
+        if (isHardSyncEligibleSnapshot(snapshot) && hasProAccess(useEntitlementStore.getState())) {
+          scheduleBackgroundHardSync(snapshot, userId, { armPurchaseCooldown: true });
+          void hapticService.triggerProPurchaseCelebration();
+          return { ok: true };
+        }
+      }
+    } catch {
+      // Fall through to restorePurchasesFromDevice.
+    }
+  }
+
   const restored = await restorePurchasesFromDevice();
   if (restored.outcome === 'restored' && restored.proActive) {
     void hapticService.triggerProPurchaseCelebration();
@@ -185,8 +280,30 @@ async function restoreAfterAlreadyPurchased(): Promise<PurchaseProResult> {
 }
 
 /**
+ * After purchasePackage, force-align Apple/Play receipt when entitlements were empty/stale.
+ */
+async function syncCustomerInfoWithFallback(
+  customerInfo: CustomerInfo,
+  userId: string,
+  options: { armPurchaseCooldown: boolean }
+): Promise<RevenueCatEntitlementSnapshot> {
+  let snapshot = syncCustomerInfo(customerInfo, options);
+  if (isHardSyncEligibleSnapshot(snapshot) && hasProAccess(useEntitlementStore.getState())) {
+    return snapshot;
+  }
+  const fresh = await fetchRevenueCatCustomerInfo(userId);
+  if (fresh) {
+    snapshot = syncCustomerInfo(fresh, options);
+  }
+  return snapshot;
+}
+
+/**
  * Purchases Pro subscription using RevenueCat when configured on a native build.
  * Falls back to local simulation when RC keys are unset or on web (Phase 1 flow testing).
+ *
+ * Dual-track (native RC): syncCustomerInfo unlocks UI immediately; Firestore hard-sync runs
+ * in the background and later commits server mirrors + cooldown.
  */
 export async function purchaseProSubscription(
   planId: ProSubscriptionPlanId = DEFAULT_PRO_SUBSCRIPTION_PLAN
@@ -265,23 +382,24 @@ export async function purchaseProSubscription(
       }
       return { ok: false, reason: 'billing-unavailable' };
     }
-    const snapshot = purchase.snapshot;
-    // WHY: Rigid expiry gate — active without expirationDate must not optimistically unlock UI.
+
+    // Track A — UI unlock from RC receipt (non-blocking for Paywall dismiss).
+    const snapshot = await syncCustomerInfoWithFallback(purchase.customerInfo, userId, {
+      armPurchaseCooldown: true,
+    });
     if (!isHardSyncEligibleSnapshot(snapshot)) {
       return { ok: false, reason: 'invalid-expiry' };
     }
 
-    const synced = await awaitHardSyncProEntitlement('revenuecat', snapshot, userId);
-    if (!synced) {
-      // WHY: Charge may have succeeded, but Firestore SSOT was not confirmed — keep UI locked
-      // and let restore / webhook complete the grant instead of fake-unlocking cloud/Dyno.
-      return { ok: false, reason: 'sync-failed' };
-    }
-
-    commitConfirmedProLocally(synced, { armPurchaseCooldown: true });
     void hapticService.triggerProPurchaseCelebration();
+    // Track B — Firestore hard-sync in background (ladder / Dyno cloud SSOT).
+    scheduleBackgroundHardSync(snapshot, userId, { armPurchaseCooldown: true });
     return { ok: true };
   } catch (error) {
+    if (isPurchaseCancelledError(error)) {
+      console.info('[purchase]', { phase: 'user-cancelled' });
+      return { ok: false, reason: 'cancelled' };
+    }
     if (isProductAlreadyPurchasedError(error)) {
       return restoreAfterAlreadyPurchased();
     }
@@ -293,6 +411,7 @@ export async function purchaseProSubscription(
 
 /**
  * Restores purchases from RevenueCat on native when configured; otherwise uses local snapshot.
+ * Dual-track: syncCustomerInfo unlocks immediately; Firestore hard-sync runs in background.
  */
 export async function restorePurchasesFromDevice(): Promise<RestorePurchasesResult> {
   const userId = useAuthStore.getState().uid;
@@ -301,22 +420,29 @@ export async function restorePurchasesFromDevice(): Promise<RestorePurchasesResu
       // WHY: Re-bind RC app user to the current Firebase uid before restore so Play
       // receipts transfer onto the signed-in identity after reinstall / account switch.
       await logInRevenueCatUser(userId);
-      const snapshot = await restoreRevenueCatPurchases(userId);
-      if (!snapshot) {
+      const restored = await restoreRevenueCatPurchases(userId);
+      if (!restored) {
         return restoreFail('no_receipt');
       }
 
+      const snapshot = syncCustomerInfo(restored.customerInfo, { armPurchaseCooldown: false });
+
       if (snapshot.active) {
         if (!isHardSyncEligibleSnapshot(snapshot)) {
+          // WHY: Entitlements may lag restore — one forced getCustomerInfo before failing.
+          const fresh = await fetchRevenueCatCustomerInfo(userId);
+          if (fresh) {
+            const retry = syncCustomerInfo(fresh, { armPurchaseCooldown: false });
+            if (isHardSyncEligibleSnapshot(retry)) {
+              scheduleBackgroundHardSync(retry, userId, { armPurchaseCooldown: false });
+              return restoreOk(true);
+            }
+          }
           return restoreFail('invalid_expiry');
         }
-        // WHY: Restore activation also requires Firestore confirmation before local Pro unlock.
-        const synced = await awaitHardSyncProEntitlement('revenuecat', snapshot, userId);
-        if (!synced) {
-          return restoreFail('sync_failed');
-        }
-        // WHY: Restore is not a fresh purchase — do not arm the post-charge cooldown shield.
-        commitConfirmedProLocally(synced, { armPurchaseCooldown: false });
+        // WHY: Restore is not a fresh purchase — do not arm the post-charge cooldown shield
+        // on the local path; background commit keeps armPurchaseCooldown: false.
+        scheduleBackgroundHardSync(snapshot, userId, { armPurchaseCooldown: false });
         return restoreOk(true);
       }
 

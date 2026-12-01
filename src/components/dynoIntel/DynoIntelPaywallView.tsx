@@ -1,17 +1,10 @@
 import type { FC } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { resolveProPaywallPriceVars } from '../../config/proSubscriptionPlans';
+import { resolvePaywallDisplayPrices } from '../../config/proSubscriptionPlans';
 import type { RestorePurchasesStatus } from '../../logic/core/restorePurchasesStatus';
 import { usePrefersReducedMotion } from '../../lib/motionPreference';
 import type { DynoIntelPaywallReason } from '../../types/dynoIntelPaywall';
 import SubscriptionLegalFooter from '../arena/SubscriptionLegalFooter';
-
-/**
- * WHY: Store `priceString` is not wired into Dyno paywall yet — marketing fallbacks
- * must track `resolveProPaywallPriceVars` (same SSOT as JoinArenaPlanPicker) so ASC/Play
- * review never sees stale $1.00 / NT$30 copy.
- */
-const PAYWALL_PRICE_VARS = resolveProPaywallPriceVars();
 
 export interface DynoIntelPaywallViewProps {
   reason: DynoIntelPaywallReason;
@@ -26,6 +19,11 @@ export interface DynoIntelPaywallViewProps {
   restoreBusy: boolean;
   restoreDisabled: boolean;
   restoreStatus: RestorePurchasesStatus;
+  /** Store-localized price strings (`pkg.product.priceString`); null → USD marketing fallback. */
+  priceMonthly?: string | null;
+  priceAnnual?: string | null;
+  /** True while offerings fetch is in flight — show placeholders, not USD fallback. */
+  pricesLoading?: boolean;
 }
 
 const FEATURE_ROWS = [
@@ -53,10 +51,16 @@ const DynoIntelPaywallView: FC<DynoIntelPaywallViewProps> = ({
   restoreBusy,
   restoreDisabled,
   restoreStatus,
+  priceMonthly = null,
+  priceAnnual = null,
+  pricesLoading = false,
 }) => {
   const { t } = useTranslation('common');
   const ctaMotionOn = !usePrefersReducedMotion();
   const actionBusy = busy || restoreBusy;
+  const priceVars = pricesLoading
+    ? { monthly: '…', annual: '…' }
+    : resolvePaywallDisplayPrices({ monthly: priceMonthly, annual: priceAnnual });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -103,7 +107,7 @@ const DynoIntelPaywallView: FC<DynoIntelPaywallViewProps> = ({
             ))}
           </ul>
           <p className="mt-3 border-t border-zinc-800/80 pt-3 font-mono text-sm font-semibold tracking-wide text-amber-200">
-            {t('dynoIntel.paywall.price', PAYWALL_PRICE_VARS)}
+            {t('dynoIntel.paywall.price', priceVars)}
           </p>
         </div>
 
@@ -147,7 +151,7 @@ const DynoIntelPaywallView: FC<DynoIntelPaywallViewProps> = ({
           <span className="relative z-[1]">
             {actionBusy
               ? t('dynoIntel.paywall.busy')
-              : t('dynoIntel.paywall.cta', PAYWALL_PRICE_VARS)}
+              : t('dynoIntel.paywall.cta', priceVars)}
           </span>
         </button>
         <button
