@@ -52,7 +52,7 @@ export function ExplainerVideoCard({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group relative flex h-full w-full items-center justify-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-energy"
+          className="group relative flex h-full w-full flex-col text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-energy"
           aria-label="點擊觀看完整介紹"
         >
           {/*
@@ -79,7 +79,12 @@ export function ExplainerVideoCard({
             aria-hidden
           />
 
-          <span className="relative z-10 flex flex-col items-center gap-3">
+          {/*
+            WHY flex-1 + bottom title in document flow: short phone aspect-video
+            heights used to overlap the centered pill with absolute bottom copy.
+            Title claims natural height; CTA centers only in the remaining band.
+          */}
+          <span className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4">
             <span
               className="flex h-14 w-14 items-center justify-center rounded-full border border-energy/40 bg-black/60 backdrop-blur-md transition-all group-hover:scale-105 group-hover:border-energy sm:h-16 sm:w-16"
               aria-hidden
@@ -91,7 +96,7 @@ export function ExplainerVideoCard({
             </span>
           </span>
 
-          <div className="absolute bottom-0 left-0 z-10 max-w-[90%] p-4 sm:p-5">
+          <div className="relative z-10 max-w-[90%] shrink-0 px-4 pb-4 pt-2 sm:px-5 sm:pb-5 sm:pt-3">
             <p className="ui-kicker-zh">開發者實測解析 · 01:00</p>
             <p className="mt-1 text-base font-bold text-white sm:text-xl">
               當了 15 年教練，為什麼我開發這套系統？

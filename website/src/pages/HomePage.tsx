@@ -10,6 +10,9 @@ interface HomePageProps {
   onDownload: () => void;
 }
 
+/** Flip to true when `EXPLAINER_VIDEO_SRC` / poster are production-ready. */
+const SHOW_EXPLAINER_VIDEO = false;
+
 /**
  * Slim conversion home: Hero → explainer → #systems → #athletes → compact download CTA.
  * Ladder / pricing / FAQ live on /science and /pricing — keep Hero first-viewport untouched.
@@ -48,15 +51,18 @@ export function HomePage({ onDownload }: HomePageProps) {
       {/*
         WHY outside 100svh Hero: explainer sits after dual-store CTAs so phone
         first-viewport claim + buttons never shift; width matches #systems via ui-container.
+        Gate with SHOW_EXPLAINER_VIDEO until marketing mp4 URL is production-ready.
       */}
-      <section
-        className="border-b border-white/5 bg-ink py-8 sm:py-10"
-        aria-label="開發者實測解析"
-      >
-        <div className="ui-container">
-          <ExplainerVideoCard />
-        </div>
-      </section>
+      {SHOW_EXPLAINER_VIDEO ? (
+        <section
+          className="border-b border-white/5 bg-ink py-8 sm:py-10"
+          aria-label="開發者實測解析"
+        >
+          <div className="ui-container">
+            <ExplainerVideoCard />
+          </div>
+        </section>
+      ) : null}
 
       <section
         className="ui-section border-y border-violet-500/20 bg-night"
