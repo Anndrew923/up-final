@@ -6,10 +6,15 @@
  *
  * Assets (optional, under `website/public/`):
  * - `/founder-battle-card.png` — Anndrew telemetry battle card
- * - `/athletes/mens-physique-ffmi-battle-card.jpg` — men's physique FFMI benchmark
+ * - `/athletes/mens-physique-smm-battle-card.jpg` — men's physique skeletal-muscle cover
+ * - `/athletes/mens-physique-ffmi-battle-card.jpg` — men's physique FFMI dossier slide
  *
  * Still crop: unified frame is the default in `athleteStillFrame`.
  * Optional class overrides remain escape hatches for rare one-offs.
+ *
+ * Battle stills: `battleCards` is ordered — `[0]` = homepage cover; remaining
+ * slides surface only inside TelemetryDossierModal / ImageLightbox so future
+ * national-team entrants can reorder without touching UI.
  */
 
 export type AthleteSpecialty =
@@ -24,6 +29,20 @@ export interface AthleteMetricGroup {
   label: string;
   /** Full metric line — retained in SSOT for future detail surfaces, not home card UI. */
   line: string;
+}
+
+/**
+ * One telemetry battle still.
+ * WHY: Array (not single URL) lets one athlete ship multiple verified axes
+ * without duplicating roster rows; UI always treats index 0 as the cover.
+ */
+export interface AthleteBattleCard {
+  /** Public URL under `website/public/` */
+  src: string;
+  /** Lightbox / carousel slide title */
+  title: string;
+  /** Optional score chip when this still is active in dossier. */
+  scoreHint?: string;
 }
 
 /**
@@ -58,8 +77,17 @@ export interface VerifiedAthleteEntry
   badge: string;
   /** Subtitle under name */
   role: string;
-  battleCardUrl?: string;
-  /** Overall score chip on the battle-card art (e.g. `98.49`). */
+  /**
+   * Ordered battle stills. Homepage renders `[0]` only; dossier / lightbox
+   * can carousel the full list when length > 1.
+   */
+  battleCards?: readonly AthleteBattleCard[];
+  /**
+   * Optional homepage cover score override.
+   * WHY: Prefer `battleCards[0].scoreHint` as SSOT; set this only when marketing
+   * needs a cover chip that diverges from slide 0 (resolve via
+   * `athleteCoverScoreHint`).
+   */
   battleScoreHint?: string;
   /** Full structured metrics — data SSOT only; homepage cards omit this list. */
   metricGroups: readonly AthleteMetricGroup[];
@@ -85,7 +113,8 @@ export interface CommunityAthleteEntry
   context: string;
   /** Outcome chips, e.g. `增肌不胖` — home shows at most one */
   changeTags: readonly string[];
-  battleCardUrl?: string;
+  /** Ordered battle stills — homepage thumb uses `[0]`. */
+  battleCards?: readonly AthleteBattleCard[];
   battleScoreHint?: string;
   /** Short authentic testimonial */
   testimonial: string;
@@ -120,9 +149,14 @@ export const athleteRoster: readonly AthleteRosterEntry[] = [
     pickerTag: '主要開發者',
     badge: '主要開發者實測標竿',
     role: '主要開發者 · 肌力體能教練',
-    battleCardUrl: '/founder-battle-card.png',
+    battleCards: [
+      {
+        src: '/founder-battle-card.png',
+        title: '實機遙測戰報卡',
+        scoreHint: '98.49',
+      },
+    ],
     avatarUrl: '/founder-battle-card.png',
-    battleScoreHint: '98.49',
     metricGroups: [
       {
         label: '體組成基準',
@@ -143,16 +177,37 @@ export const athleteRoster: readonly AthleteRosterEntry[] = [
     kind: 'verified',
     specialty: 'bodybuilding',
     name: 'Fin',
-    pickerTag: 'FFMI 標竿',
+    pickerTag: '骨骼肌標竿',
     badge: '專項運動員實測標竿',
     role: '健美國家代表隊 · 健體國手',
-    battleCardUrl: '/athletes/mens-physique-ffmi-battle-card.jpg',
-    avatarUrl: '/athletes/mens-physique-ffmi-battle-card.jpg',
-    battleScoreHint: '93.42',
+    // WHY order: skeletal-muscle card leads homepage conversion; FFMI stays as
+    // dossier slide 2 so both verified axes remain discoverable without a
+    // second roster row. Reorder this array when future national-team covers land.
+    battleCards: [
+      {
+        src: '/athletes/mens-physique-smm-battle-card.jpg',
+        title: '骨骼肌綜合評測',
+        scoreHint: '102.33',
+      },
+      {
+        src: '/athletes/mens-physique-ffmi-battle-card.jpg',
+        title: '去脂指數 FFMI',
+        scoreHint: '93.42',
+      },
+    ],
+    avatarUrl: '/athletes/mens-physique-smm-battle-card.jpg',
     metricGroups: [
       {
         label: '體組成基準',
-        line: '身高 170.5 cm · 體重 74 kg · 體脂率 6% · FFMI 23.93 · 戰力評分 93.42（凡人頂尖）',
+        line: '身高 170.5 cm · 體重 74 kg · 體脂率 6%',
+      },
+      {
+        label: '骨骼肌綜合評測',
+        line: '骨骼肌重 39.6 kg · 骨骼肌率 53.5% · 戰力評分 102.33（凡體覺醒）',
+      },
+      {
+        label: '去脂指數',
+        line: 'FFMI 23.93 · 戰力評分 93.42（凡人頂尖）',
       },
     ],
     // WHY: App About advisors (zh-Hant/en about.json → Fin Chou) mirrors this
@@ -215,13 +270,50 @@ export function athleteMonogram(name: string): string {
   return [...trimmed][0]!.toUpperCase();
 }
 
-/** Thumb — avatar preferred, else battle still. */
+type BattleCardHost = Pick<
+  VerifiedAthleteEntry,
+  'battleCards' | 'battleScoreHint'
+>;
+
+/** Cover battle still — always index 0 when present. */
+export function athleteCoverBattleCard(
+  entry: BattleCardHost | Pick<CommunityAthleteEntry, 'battleCards'>
+): AthleteBattleCard | undefined {
+  return entry.battleCards?.[0];
+}
+
+/**
+ * Homepage / dossier cover score chip.
+ * WHY: Single resolve path — cards own per-slide scores; optional entry override
+ * only when marketing needs cover ≠ slide 0.
+ */
+export function athleteCoverScoreHint(entry: BattleCardHost): string | undefined {
+  return entry.battleScoreHint ?? athleteCoverBattleCard(entry)?.scoreHint;
+}
+
+/** Lightbox / dossier media items derived from ordered `battleCards`. */
+export function athleteBattleLightboxItems(
+  athleteName: string,
+  cards: readonly AthleteBattleCard[]
+): readonly {
+  src: string;
+  title: string;
+  alt: string;
+}[] {
+  return cards.map((card) => ({
+    src: card.src,
+    title: `${athleteName} · ${card.title}`,
+    alt: `${athleteName} ${card.title} 放大檢視`,
+  }));
+}
+
+/** Thumb — avatar preferred, else cover battle still. */
 export function athletePickerImageSrc(
   entry: AthleteRosterEntry
 ): string | undefined {
   if (entry.avatarUrl) return entry.avatarUrl;
   if (entry.kind === 'verified' || entry.kind === 'community') {
-    return entry.battleCardUrl;
+    return athleteCoverBattleCard(entry)?.src;
   }
   return undefined;
 }

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import type { VerifiedAthleteEntry } from '../data/athletes';
+import {
+  athleteBattleLightboxItems,
+  athleteCoverBattleCard,
+  athleteCoverScoreHint,
+  type VerifiedAthleteEntry,
+} from '../data/athletes';
 import {
   athleteStillBoxClass,
   athleteStillImgClass,
@@ -105,23 +110,27 @@ export function AthleteEndorsementCard({
   athlete: VerifiedAthleteEntry;
 }) {
   const [dossierOpen, setDossierOpen] = useState(false);
-  const [imageOnlySrc, setImageOnlySrc] = useState<string | null>(null);
+  const [imageOnlyOpen, setImageOnlyOpen] = useState(false);
   const openDossier = useCallback(() => setDossierOpen(true), []);
   const closeDossier = useCallback(() => setDossierOpen(false), []);
   const closeImage = useCallback((_finalIndex: number) => {
-    setImageOnlySrc(null);
+    setImageOnlyOpen(false);
   }, []);
-  const battleCardUrl = athlete.battleCardUrl;
+  // WHY: Homepage verified cards stay single-cover — never nest a second
+  // carousel inside the peek rail; full battleCards list lives in dossier.
+  const cover = athleteCoverBattleCard(athlete);
+  const battleCards = athlete.battleCards ?? [];
   const hasMetrics = athlete.metricGroups.length > 0;
   const stillOptions = athleteStillOptionsFromCrop(athlete);
+  const lightboxItems = athleteBattleLightboxItems(athlete.name, battleCards);
 
   const onBattleOpen = useCallback(() => {
     if (hasMetrics) {
       openDossier();
       return;
     }
-    if (battleCardUrl) setImageOnlySrc(battleCardUrl);
-  }, [battleCardUrl, hasMetrics, openDossier]);
+    if (battleCards.length > 0) setImageOnlyOpen(true);
+  }, [battleCards.length, hasMetrics, openDossier]);
 
   return (
     <>
@@ -131,12 +140,12 @@ export function AthleteEndorsementCard({
           aria-hidden
         />
         <div className="relative flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
-          {battleCardUrl ? (
+          {cover ? (
             <BattleCardArt
-              src={battleCardUrl}
+              src={cover.src}
               name={athlete.name}
               onOpen={onBattleOpen}
-              scoreHint={athlete.battleScoreHint}
+              scoreHint={athleteCoverScoreHint(athlete)}
               stillOptions={stillOptions}
             />
           ) : null}
@@ -180,17 +189,8 @@ export function AthleteEndorsementCard({
       {dossierOpen && hasMetrics ? (
         <TelemetryDossierModal athlete={athlete} onClose={closeDossier} />
       ) : null}
-      {imageOnlySrc ? (
-        <ImageLightbox
-          items={[
-            {
-              src: imageOnlySrc,
-              title: `${athlete.name} 實機遙測戰報卡`,
-              alt: `${athlete.name} 實機遙測戰報卡放大檢視`,
-            },
-          ]}
-          onClose={closeImage}
-        />
+      {imageOnlyOpen && lightboxItems.length > 0 ? (
+        <ImageLightbox items={lightboxItems} onClose={closeImage} />
       ) : null}
     </>
   );

@@ -9,6 +9,8 @@ import { ImageLightbox } from './ImageLightbox';
 import { HIDE_SCROLLBAR } from './scrollChrome';
 import { usePeekAutoplay } from '../hooks/usePeekAutoplay';
 import {
+  athleteBattleLightboxItems,
+  athleteCoverBattleCard,
   athleteMonogram,
   athletePickerImageSrc,
   homepageAthleteRoster,
@@ -70,11 +72,26 @@ function HomepageAthleteCard({ entry }: { entry: HomepageAthleteEntry }) {
 
 /** Community social proof — same snap density as verified cards. */
 function CommunitySnapCard({ entry }: { entry: CommunityAthleteEntry }) {
-  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const closeLightbox = useCallback((_finalIndex: number) => {
-    setLightboxSrc(null);
+    setLightboxOpen(false);
   }, []);
-  const thumb = entry.battleCardUrl ?? athletePickerImageSrc(entry);
+  const cover = athleteCoverBattleCard(entry);
+  const battleCards = entry.battleCards ?? [];
+  // WHY: Cover prefers battle still; avatar-only seats still fall through picker.
+  const thumb = cover?.src ?? athletePickerImageSrc(entry);
+  const lightboxItems =
+    battleCards.length > 0
+      ? athleteBattleLightboxItems(entry.displayName, battleCards)
+      : thumb
+        ? [
+            {
+              src: thumb,
+              title: `${entry.displayName} 實測回饋`,
+              alt: `${entry.displayName} 圖片放大檢視`,
+            },
+          ]
+        : [];
   const highlight = entry.changeTags[0];
   const stillOptions = athleteStillOptionsFromCrop(entry);
   const stillClass = athleteStillImgClass(stillOptions);
@@ -91,13 +108,13 @@ function CommunitySnapCard({ entry }: { entry: CommunityAthleteEntry }) {
           {thumb ? (
             <button
               type="button"
-              onClick={() => setLightboxSrc(thumb)}
+              onClick={() => setLightboxOpen(true)}
               className="group relative block w-full shrink-0 overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-950/60 text-left transition hover:border-energy/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-energy"
               aria-label={`${entry.displayName} 戰報 — 點擊放大`}
             >
               <img
                 src={thumb}
-                alt=""
+                alt={`${entry.displayName} 實測回饋戰報`}
                 className={`${stillClass} transition duration-300 group-hover:scale-[1.02]`}
                 decoding="async"
                 loading="lazy"
@@ -130,17 +147,8 @@ function CommunitySnapCard({ entry }: { entry: CommunityAthleteEntry }) {
         </div>
       </article>
 
-      {lightboxSrc ? (
-        <ImageLightbox
-          items={[
-            {
-              src: lightboxSrc,
-              title: `${entry.displayName} 實測回饋`,
-              alt: `${entry.displayName} 圖片放大檢視`,
-            },
-          ]}
-          onClose={closeLightbox}
-        />
+      {lightboxOpen && lightboxItems.length > 0 ? (
+        <ImageLightbox items={lightboxItems} onClose={closeLightbox} />
       ) : null}
     </>
   );
