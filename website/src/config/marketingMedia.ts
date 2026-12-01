@@ -15,6 +15,7 @@
  * - `/founder-battle-card.png` — referenced from athlete data SSOT
  * - `/images/explainer-cover.jpg` — Explainer facade still (null until asset lands)
  * - `/videos/explainer.mp4` — Explainer theatre lightbox (Facade opens VideoLightbox)
+ * - `SHOW_EXPLAINER_VIDEO` — Home section mount gate (false until assets ship)
  * Video fields stay null until mp4 assets land (except explainer video path,
  * which is wired for on-demand load + onError fallback before the file ships).
  */
@@ -105,3 +106,11 @@ export const EXPLAINER_POSTER_SRC: string | null = null;
  * missing file hits onError → dashboard fallback. Flip-ready when mp4 lands.
  */
 export const EXPLAINER_VIDEO_SRC = '/videos/explainer.mp4';
+
+/**
+ * Home explainer section gate.
+ * WHY SSOT next to poster/video paths: one flip re-enables the card after
+ * `/videos/explainer.mp4` (and optional cover) ship — HomePage must not fork a
+ * second boolean. `false` also lets Vite DCE ExplainerVideoCard + VideoLightbox.
+ */
+export const SHOW_EXPLAINER_VIDEO = false;

@@ -5,17 +5,16 @@ import { ExplainerVideoCard } from '../components/ExplainerVideoCard';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import { HeroStoreCta } from '../components/HeroStoreCta';
 import { SystemsShowcase } from '../components/SystemsShowcase';
+import { SHOW_EXPLAINER_VIDEO } from '../config/marketingMedia';
 
 interface HomePageProps {
   onDownload: () => void;
 }
 
-/** Flip to true when `EXPLAINER_VIDEO_SRC` / poster are production-ready. */
-const SHOW_EXPLAINER_VIDEO = false;
-
 /**
- * Slim conversion home: Hero → explainer → #systems → #athletes → compact download CTA.
+ * Slim conversion home: Hero → (optional explainer) → #systems → #athletes → CTA.
  * Ladder / pricing / FAQ live on /science and /pricing — keep Hero first-viewport untouched.
+ * Explainer mount is gated by `SHOW_EXPLAINER_VIDEO` in marketingMedia SSOT.
  */
 export function HomePage({ onDownload }: HomePageProps) {
   return (
