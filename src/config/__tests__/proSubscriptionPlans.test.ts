@@ -4,6 +4,7 @@ import zhDynoIntel from '../../i18n/locales/zh-Hant/common/dynoIntel.json';
 import {
   DEFAULT_PRO_SUBSCRIPTION_PLAN,
   PRO_SUBSCRIPTION_PLANS,
+  resolvePaywallDisplayPrices,
   resolveProPaywallPriceVars,
 } from '../proSubscriptionPlans';
 
@@ -17,8 +18,21 @@ describe('PRO_SUBSCRIPTION_PLANS paywall SSOT', () => {
     expect(DEFAULT_PRO_SUBSCRIPTION_PLAN).toBe('annual');
   });
 
-  it('formats i18n vars as two-decimal strings without currency symbol', () => {
-    expect(resolveProPaywallPriceVars()).toEqual({ monthly: '1.99', annual: '14.99' });
+  it('formats marketing fallbacks as complete display tokens with currency', () => {
+    expect(resolveProPaywallPriceVars()).toEqual({
+      monthly: '$1.99 USD',
+      annual: '$14.99 USD',
+    });
+  });
+
+  it('prefers store priceString over marketing USD fallback', () => {
+    expect(
+      resolvePaywallDisplayPrices({ monthly: 'NT$60', annual: 'NT$450' })
+    ).toEqual({ monthly: 'NT$60', annual: 'NT$450' });
+    expect(resolvePaywallDisplayPrices({})).toEqual({
+      monthly: '$1.99 USD',
+      annual: '$14.99 USD',
+    });
   });
 
   it('keeps Dyno paywall copy on interpolation — never stale hardcoded store prices', () => {
@@ -27,6 +41,9 @@ describe('PRO_SUBSCRIPTION_PLANS paywall SSOT', () => {
       expect(price).toContain('{{monthly}}');
       expect(price).toContain('{{annual}}');
       expect(cta).toContain('{{annual}}');
+      // WHY: Templates must not hardcode $ / USD — priceString already includes currency.
+      expect(price).not.toContain('${{');
+      expect(cta).not.toContain('${{');
       for (const marker of STALE_PRICE_MARKERS) {
         expect(price, `price must not contain ${marker}`).not.toContain(marker);
         expect(cta, `cta must not contain ${marker}`).not.toContain(marker);

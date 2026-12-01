@@ -30,6 +30,13 @@ vi.mock('../revenueCatService', () => ({
   logInRevenueCatUser: revenueCat.logInRevenueCatUser,
   purchaseRevenueCatPro: revenueCat.purchaseRevenueCatPro,
   restoreRevenueCatPurchases: revenueCat.restoreRevenueCatPurchases,
+  fetchRevenueCatCustomerInfo: vi.fn().mockResolvedValue(null),
+  fetchRevenueCatEntitlement: vi.fn().mockResolvedValue(null),
+  parseEntitlement: vi.fn(() => ({
+    active: false,
+    productIdentifier: null,
+    expiresDate: null,
+  })),
   readLocallySyncedReferrer: revenueCat.readLocallySyncedReferrer,
   setReferrerAttribute: revenueCat.setReferrerAttribute,
 }));

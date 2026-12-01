@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mapPurchaseProFailureToUi } from '../purchaseProUiFailure';
+import {
+  isSilentPurchaseDismissal,
+  mapPurchaseProFailureToUi,
+} from '../purchaseProUiFailure';
 
 describe('mapPurchaseProFailureToUi', () => {
   it('maps restore / sync failures to precise UI buckets', () => {
@@ -15,5 +18,10 @@ describe('mapPurchaseProFailureToUi', () => {
     expect(mapPurchaseProFailureToUi('no-offerings')).toBe('no-offerings');
     expect(mapPurchaseProFailureToUi('failed')).toBe('billing');
     expect(mapPurchaseProFailureToUi('already-pro')).toBe('billing');
+  });
+
+  it('marks cancelled as a silent dismissal', () => {
+    expect(isSilentPurchaseDismissal('cancelled')).toBe(true);
+    expect(isSilentPurchaseDismissal('failed')).toBe(false);
   });
 });

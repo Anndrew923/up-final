@@ -7,12 +7,59 @@ const triggerProPurchaseCelebration = vi.fn().mockResolvedValue(undefined);
 
 const isCapacitorNativePlatform = vi.hoisted(() => vi.fn(() => true));
 
+type CustomerInfoLike = {
+  entitlements: {
+    active: Record<
+      string,
+      {
+        productIdentifier?: string;
+        expirationDate?: string | null;
+      }
+    >;
+  };
+};
+
+function activeCustomerInfo(
+  productIdentifier = 'up_pro_monthly',
+  expirationDate: string | null = '2099-01-01T00:00:00.000Z'
+) : CustomerInfoLike {
+  return {
+    entitlements: {
+      active: {
+        pro: {
+          productIdentifier,
+          expirationDate,
+        },
+      },
+    },
+  };
+}
+
+function inactiveCustomerInfo(): CustomerInfoLike {
+  return { entitlements: { active: {} } };
+}
+
 const revenueCat = vi.hoisted(() => ({
   isRevenueCatConfiguredFromEnv: vi.fn(() => true),
   isRevenueCatNativeBillingAvailable: vi.fn(() => true),
   logInRevenueCatUser: vi.fn().mockResolvedValue(undefined),
   purchaseRevenueCatPro: vi.fn(),
   restoreRevenueCatPurchases: vi.fn(),
+  fetchRevenueCatCustomerInfo: vi.fn().mockResolvedValue(null),
+  fetchRevenueCatEntitlement: vi.fn().mockResolvedValue(null),
+  parseEntitlement: vi.fn((info: {
+    entitlements?: { active?: Record<string, { productIdentifier?: string; expirationDate?: string | null }> };
+  }) => {
+    const active = info?.entitlements?.active?.pro;
+    if (!active) {
+      return { active: false, productIdentifier: null, expiresDate: null };
+    }
+    return {
+      active: true,
+      productIdentifier: active.productIdentifier ?? null,
+      expiresDate: active.expirationDate ?? null,
+    };
+  }),
   readLocallySyncedReferrer: vi.fn(() => null),
   setReferrerAttribute: vi.fn().mockResolvedValue(undefined),
 }));
@@ -46,6 +93,9 @@ vi.mock('../revenueCatService', () => ({
   logInRevenueCatUser: revenueCat.logInRevenueCatUser,
   purchaseRevenueCatPro: revenueCat.purchaseRevenueCatPro,
   restoreRevenueCatPurchases: revenueCat.restoreRevenueCatPurchases,
+  fetchRevenueCatCustomerInfo: revenueCat.fetchRevenueCatCustomerInfo,
+  fetchRevenueCatEntitlement: revenueCat.fetchRevenueCatEntitlement,
+  parseEntitlement: revenueCat.parseEntitlement,
   readLocallySyncedReferrer: revenueCat.readLocallySyncedReferrer,
   setReferrerAttribute: revenueCat.setReferrerAttribute,
 }));
@@ -66,7 +116,7 @@ vi.mock('../../lib/safeLocalStorage', () => ({
 
 const { useAuthStore } = await import('../../stores/authStore');
 const { useEntitlementStore } = await import('../../stores/entitlementStore');
-const { purchaseProSubscription, restorePurchasesFromDevice } =
+const { purchaseProSubscription, restorePurchasesFromDevice, syncCustomerInfo } =
   await import('../subscriptionService');
 
 function seedSignedInBuyer(): void {
@@ -92,7 +142,7 @@ function seedSignedInBuyer(): void {
   useEntitlementStore.getState().bindEntitlementSession('rc-buyer');
 }
 
-describe('subscription service native purchase hard-sync', () => {
+describe('subscription service native purchase dual-track', () => {
   beforeEach(() => {
     memory.clear();
     vi.useFakeTimers();
@@ -109,6 +159,8 @@ describe('subscription service native purchase hard-sync', () => {
     });
     revenueCat.purchaseRevenueCatPro.mockReset();
     revenueCat.restoreRevenueCatPurchases.mockReset();
+    revenueCat.fetchRevenueCatCustomerInfo.mockReset();
+    revenueCat.fetchRevenueCatCustomerInfo.mockResolvedValue(null);
     revenueCat.logInRevenueCatUser.mockClear();
     revenueCat.readLocallySyncedReferrer.mockReturnValue(null);
     revenueCat.setReferrerAttribute.mockReset();
@@ -125,8 +177,9 @@ describe('subscription service native purchase hard-sync', () => {
     useAuthStore.getState().setSignedOut();
   });
 
-  it('awaits hard-sync retries before unlocking local Pro', async () => {
+  it('unlocks local Pro immediately from RC customerInfo and backgrounds hard-sync', async () => {
     seedSignedInBuyer();
+    const customerInfo = activeCustomerInfo();
     revenueCat.purchaseRevenueCatPro.mockResolvedValue({
       ok: true,
       snapshot: {
@@ -134,6 +187,7 @@ describe('subscription service native purchase hard-sync', () => {
         productIdentifier: 'up_pro_monthly',
         expiresDate: '2099-01-01T00:00:00.000Z',
       },
+      customerInfo,
     });
     syncProEntitlementToServer
       .mockResolvedValueOnce({ ok: false, reason: 'verification-failed' })
@@ -147,26 +201,27 @@ describe('subscription service native purchase hard-sync', () => {
         planId: 'up_pro_monthly',
       });
 
-    const resultPromise = purchaseProSubscription();
-    await Promise.resolve();
-    expect(useEntitlementStore.getState().isPro).toBe(false);
-    expect(triggerProPurchaseCelebration).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    const result = await resultPromise;
-
+    // Dual-track: purchase resolves after RC syncCustomerInfo — does not await hard-sync retries.
+    const result = await purchaseProSubscription();
     expect(result.ok).toBe(true);
     expect(useEntitlementStore.getState().isPro).toBe(true);
     expect(useEntitlementStore.getState().subscriptionStatus).toBe('pro');
     expect(useEntitlementStore.getState().proPurchaseCooldownUntil).toBeTruthy();
     expect(triggerProPurchaseCelebration).toHaveBeenCalledTimes(1);
-    expect(syncProEntitlementToServer).toHaveBeenCalledTimes(2);
+    // First background activate attempt fires immediately (no sleep).
+    expect(syncProEntitlementToServer).toHaveBeenCalledTimes(1);
     expect(syncProEntitlementToServer).toHaveBeenCalledWith(
       expect.objectContaining({ intent: 'activate', source: 'revenuecat' })
     );
+
+    // Retry after 1s still runs in background.
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(syncProEntitlementToServer).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps UI locked when hard-sync never confirms after charge', async () => {
+  it('keeps local Pro unlocked when background hard-sync never confirms', async () => {
     seedSignedInBuyer();
     revenueCat.purchaseRevenueCatPro.mockResolvedValue({
       ok: true,
@@ -175,21 +230,24 @@ describe('subscription service native purchase hard-sync', () => {
         productIdentifier: 'up_pro_monthly',
         expiresDate: '2099-01-01T00:00:00.000Z',
       },
+      customerInfo: activeCustomerInfo(),
     });
     syncProEntitlementToServer.mockResolvedValue({ ok: false, reason: 'network' });
 
-    const resultPromise = purchaseProSubscription();
-    await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
-    const result = await resultPromise;
+    const result = await purchaseProSubscription();
+    expect(result.ok).toBe(true);
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+    expect(triggerProPurchaseCelebration).toHaveBeenCalledTimes(1);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe('sync-failed');
-    expect(useEntitlementStore.getState().isPro).toBe(false);
-    expect(triggerProPurchaseCelebration).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(useEntitlementStore.getState().isPro).toBe(true);
     expect(syncProEntitlementToServer.mock.calls.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('rejects active snapshot without a valid expiry before optimistic unlock', async () => {
+  it('rejects active snapshot without a valid expiry without dirtying store or arming cooldown', async () => {
     seedSignedInBuyer();
     revenueCat.purchaseRevenueCatPro.mockResolvedValue({
       ok: true,
@@ -198,13 +256,53 @@ describe('subscription service native purchase hard-sync', () => {
         productIdentifier: 'up_pro_monthly',
         expiresDate: null,
       },
+      customerInfo: activeCustomerInfo('up_pro_monthly', null),
+    });
+
+    const before = useEntitlementStore.getState();
+    const result = await purchaseProSubscription();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('invalid-expiry');
+
+    const after = useEntitlementStore.getState();
+    // WHY: syncCustomerInfo must skip incomplete active snapshots — no expired/planId/cooldown residue.
+    expect(after.isPro).toBe(false);
+    expect(after.subscriptionStatus).toBe('free');
+    expect(after.planId).toBe(before.planId);
+    expect(after.proPurchaseCooldownUntil).toBeNull();
+    expect(syncProEntitlementToServer).not.toHaveBeenCalled();
+    expect(triggerProPurchaseCelebration).not.toHaveBeenCalled();
+  });
+
+  it('listener-style syncCustomerInfo skips incomplete active without wiping existing Pro', async () => {
+    seedSignedInBuyer();
+    useEntitlementStore.getState().commitServerProEntitlement({
+      subscriptionStatus: 'pro',
+      proExpiresAt: '2099-01-01T00:00:00.000Z',
+      promoExpiresAt: null,
+      rcExpiresAt: '2099-01-01T00:00:00.000Z',
+      planId: 'up_pro_monthly',
+      armPurchaseCooldown: false,
+    });
+    syncCustomerInfo(activeCustomerInfo('up_pro_monthly', null) as never);
+
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+    expect(useEntitlementStore.getState().subscriptionStatus).toBe('pro');
+    expect(useEntitlementStore.getState().proExpiresAt).toBe('2099-01-01T00:00:00.000Z');
+  });
+
+  it('returns cancelled silently when the user dismisses StoreKit', async () => {
+    seedSignedInBuyer();
+    revenueCat.purchaseRevenueCatPro.mockRejectedValue({
+      code: 'PURCHASE_CANCELLED_ERROR',
+      userCancelled: true,
+      message: 'Purchase was cancelled.',
     });
 
     const result = await purchaseProSubscription();
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toBe('invalid-expiry');
+    if (!result.ok) expect(result.reason).toBe('cancelled');
     expect(useEntitlementStore.getState().isPro).toBe(false);
-    expect(syncProEntitlementToServer).not.toHaveBeenCalled();
     expect(triggerProPurchaseCelebration).not.toHaveBeenCalled();
   });
 
@@ -220,9 +318,12 @@ describe('subscription service native purchase hard-sync', () => {
     });
     syncProEntitlementToServer.mockClear();
     revenueCat.restoreRevenueCatPurchases.mockResolvedValue({
-      active: false,
-      productIdentifier: null,
-      expiresDate: null,
+      snapshot: {
+        active: false,
+        productIdentifier: null,
+        expiresDate: null,
+      },
+      customerInfo: inactiveCustomerInfo(),
     });
 
     const result = await restorePurchasesFromDevice();
@@ -245,9 +346,12 @@ describe('subscription service native purchase hard-sync', () => {
     });
     syncProEntitlementToServer.mockClear();
     revenueCat.restoreRevenueCatPurchases.mockResolvedValue({
-      active: false,
-      productIdentifier: null,
-      expiresDate: null,
+      snapshot: {
+        active: false,
+        productIdentifier: null,
+        expiresDate: null,
+      },
+      customerInfo: inactiveCustomerInfo(),
     });
 
     const result = await restorePurchasesFromDevice();
@@ -258,22 +362,18 @@ describe('subscription service native purchase hard-sync', () => {
     expect(syncProEntitlementToServer).not.toHaveBeenCalled();
   });
 
-  it('routes PRODUCT_ALREADY_PURCHASED into restore hard-sync', async () => {
+  it('routes PRODUCT_ALREADY_PURCHASED into getCustomerInfo / restore dual-track', async () => {
     seedSignedInBuyer();
     revenueCat.purchaseRevenueCatPro.mockRejectedValue({
       code: 'PRODUCT_ALREADY_PURCHASED_ERROR',
       message: 'This product has already been purchased.',
     });
-    revenueCat.restoreRevenueCatPurchases.mockResolvedValue({
-      active: true,
-      productIdentifier: 'up_pro_monthly',
-      expiresDate: '2099-01-01T00:00:00.000Z',
-    });
+    revenueCat.fetchRevenueCatCustomerInfo.mockResolvedValue(activeCustomerInfo());
 
     const result = await purchaseProSubscription();
 
     expect(result.ok).toBe(true);
-    expect(revenueCat.restoreRevenueCatPurchases).toHaveBeenCalled();
+    expect(revenueCat.fetchRevenueCatCustomerInfo).toHaveBeenCalled();
     expect(useEntitlementStore.getState().isPro).toBe(true);
     expect(triggerProPurchaseCelebration).toHaveBeenCalledTimes(1);
   });
@@ -281,9 +381,12 @@ describe('subscription service native purchase hard-sync', () => {
   it('classifies restore without valid expiry', async () => {
     seedSignedInBuyer();
     revenueCat.restoreRevenueCatPurchases.mockResolvedValue({
-      active: true,
-      productIdentifier: 'up_pro_monthly',
-      expiresDate: null,
+      snapshot: {
+        active: true,
+        productIdentifier: 'up_pro_monthly',
+        expiresDate: null,
+      },
+      customerInfo: activeCustomerInfo('up_pro_monthly', null),
     });
 
     const result = await restorePurchasesFromDevice();
@@ -292,24 +395,30 @@ describe('subscription service native purchase hard-sync', () => {
     expect(syncProEntitlementToServer).not.toHaveBeenCalled();
   });
 
-  it('classifies restore hard-sync failure', async () => {
+  it('unlocks restore immediately and backgrounds hard-sync (no sync_failed on UI path)', async () => {
     seedSignedInBuyer();
     revenueCat.restoreRevenueCatPurchases.mockResolvedValue({
-      active: true,
-      productIdentifier: 'up_pro_monthly',
-      expiresDate: '2099-01-01T00:00:00.000Z',
+      snapshot: {
+        active: true,
+        productIdentifier: 'up_pro_monthly',
+        expiresDate: '2099-01-01T00:00:00.000Z',
+      },
+      customerInfo: activeCustomerInfo(),
     });
     syncProEntitlementToServer.mockResolvedValue({ ok: false, reason: 'network' });
 
-    const resultPromise = restorePurchasesFromDevice();
-    await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
-    const result = await resultPromise;
+    const result = await restorePurchasesFromDevice();
 
-    expect(result.outcome).toBe('sync_failed');
-    expect(result.proActive).toBe(false);
+    expect(result.outcome).toBe('restored');
+    expect(result.proActive).toBe(true);
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
+    await Promise.resolve();
+    expect(syncProEntitlementToServer.mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('aborts hard-sync retries after purchaser signs out', async () => {
+  it('aborts background hard-sync retries after purchaser signs out without locking UI unlock', async () => {
     seedSignedInBuyer();
     revenueCat.purchaseRevenueCatPro.mockResolvedValue({
       ok: true,
@@ -318,22 +427,25 @@ describe('subscription service native purchase hard-sync', () => {
         productIdentifier: 'up_pro_monthly',
         expiresDate: '2099-01-01T00:00:00.000Z',
       },
+      customerInfo: activeCustomerInfo(),
     });
     syncProEntitlementToServer.mockResolvedValue({ ok: false, reason: 'network' });
 
-    const resultPromise = purchaseProSubscription();
-    // WHY: Let the first activate attempt finish, then revoke session before retry sleeps fire.
+    const result = await purchaseProSubscription();
+    expect(result.ok).toBe(true);
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+
+    // Let first background activate attempt finish, then revoke session before retries.
     await Promise.resolve();
     await Promise.resolve();
     expect(syncProEntitlementToServer).toHaveBeenCalledTimes(1);
 
     useAuthStore.getState().setSignedOut();
+    useEntitlementStore.getState().bindEntitlementSession(null);
     await vi.advanceTimersByTimeAsync(1000 + 3000 + 8000);
-    const result = await resultPromise;
+    await Promise.resolve();
 
-    expect(result.ok).toBe(false);
     expect(syncProEntitlementToServer).toHaveBeenCalledTimes(1);
-    expect(useEntitlementStore.getState().isPro).toBe(false);
   });
 
   it('allows promo-only Pro to purchase without already-pro block', async () => {
@@ -355,6 +467,7 @@ describe('subscription service native purchase hard-sync', () => {
         productIdentifier: 'up_pro_annual',
         expiresDate: '2099-06-01T00:00:00.000Z',
       },
+      customerInfo: activeCustomerInfo('up_pro_annual', '2099-06-01T00:00:00.000Z'),
     });
     syncProEntitlementToServer.mockResolvedValue({
       ok: true,
@@ -366,10 +479,7 @@ describe('subscription service native purchase hard-sync', () => {
       planId: 'up_pro_annual',
     });
 
-    const resultPromise = purchaseProSubscription('annual');
-    await vi.runAllTimersAsync();
-    const result = await resultPromise;
-
+    const result = await purchaseProSubscription('annual');
     expect(result.ok).toBe(true);
     expect(revenueCat.purchaseRevenueCatPro).toHaveBeenCalled();
   });

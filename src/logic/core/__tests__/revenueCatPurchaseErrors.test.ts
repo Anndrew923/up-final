@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isProductAlreadyPurchasedError } from '../revenueCatPurchaseErrors';
+import {
+  isProductAlreadyPurchasedError,
+  isPurchaseCancelledError,
+} from '../revenueCatPurchaseErrors';
 
 describe('isProductAlreadyPurchasedError', () => {
   it('detects RC product-already-purchased code strings', () => {
@@ -24,5 +27,20 @@ describe('isProductAlreadyPurchasedError', () => {
   it('rejects unrelated billing errors', () => {
     expect(isProductAlreadyPurchasedError({ code: 'PURCHASE_CANCELLED' })).toBe(false);
     expect(isProductAlreadyPurchasedError(null)).toBe(false);
+  });
+});
+
+describe('isPurchaseCancelledError', () => {
+  it('detects RC cancel codes and userCancelled flag', () => {
+    expect(isPurchaseCancelledError({ code: 'PURCHASE_CANCELLED_ERROR' })).toBe(true);
+    expect(isPurchaseCancelledError({ code: 1, userCancelled: true })).toBe(true);
+    expect(isPurchaseCancelledError({ userCancelled: true })).toBe(true);
+  });
+
+  it('rejects already-purchased and null', () => {
+    expect(
+      isPurchaseCancelledError({ code: 'PRODUCT_ALREADY_PURCHASED_ERROR' })
+    ).toBe(false);
+    expect(isPurchaseCancelledError(null)).toBe(false);
   });
 });

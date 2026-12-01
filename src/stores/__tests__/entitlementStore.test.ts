@@ -114,6 +114,100 @@ describe('entitlementStore', () => {
     expect(useEntitlementStore.getState().isPro).toBe(false);
   });
 
+  it('persists isPro false after local proExpiresAt elapses', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-19T10:00:00.000Z'));
+    // WHY: jsdom may lack a writable localStorage under --localstorage-file; spy the
+    // persistence export (live ESM binding) to assert the store subscriber still writes.
+    const persistence = await import('../../services/entitlementPersistenceService');
+    const saveSpy = vi.spyOn(persistence, 'savePersistedEntitlement');
+
+    useEntitlementStore.getState().bindEntitlementSession('test-user');
+    useEntitlementStore.getState().applyRevenueCatEntitlement({
+      active: true,
+      productIdentifier: 'pro_monthly_099',
+      expiresDate: '2026-07-19T10:01:00.000Z',
+    });
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+    saveSpy.mockClear();
+
+    vi.advanceTimersByTime(60_001);
+
+    expect(useEntitlementStore.getState().subscriptionStatus).toBe('expired');
+    expect(useEntitlementStore.getState().isPro).toBe(false);
+    expect(saveSpy).toHaveBeenCalled();
+    const lastPayload = saveSpy.mock.calls.at(-1)?.[0];
+    expect(lastPayload?.isPro).toBe(false);
+    expect(lastPayload?.subscriptionStatus).toBe('expired');
+    saveSpy.mockRestore();
+  });
+
+  it('clears to free when RC inactive and local proExpiresAt already elapsed', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-19T12:00:00.000Z'));
+    useEntitlementStore.getState().hydrateEntitlement({
+      subscriptionStatus: 'expired',
+      planId: 'pro_monthly_099',
+      proExpiresAt: '2026-07-19T10:00:00.000Z',
+      promoExpiresAt: null,
+      effectiveUntil: null,
+      proPurchaseCooldownUntil: null,
+    });
+    expect(useEntitlementStore.getState().isPro).toBe(false);
+
+    useEntitlementStore.getState().applyRevenueCatEntitlement({
+      active: false,
+      productIdentifier: null,
+      expiresDate: null,
+    });
+
+    expect(useEntitlementStore.getState().subscriptionStatus).toBe('free');
+    expect(useEntitlementStore.getState().isPro).toBe(false);
+    expect(useEntitlementStore.getState().planId).toBeNull();
+    expect(useEntitlementStore.getState().proExpiresAt).toBeNull();
+  });
+
+  it('keeps cross-platform shield when RC inactive but local proExpiresAt is still future', () => {
+    useEntitlementStore.getState().commitServerProEntitlement({
+      subscriptionStatus: 'pro',
+      proExpiresAt: '2099-01-01T00:00:00.000Z',
+      promoExpiresAt: null,
+      rcExpiresAt: '2099-01-01T00:00:00.000Z',
+      planId: 'up_pro_monthly',
+      armPurchaseCooldown: false,
+    });
+
+    useEntitlementStore.getState().applyRevenueCatEntitlement({
+      active: false,
+      productIdentifier: null,
+      expiresDate: null,
+    });
+
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+    expect(useEntitlementStore.getState().subscriptionStatus).toBe('pro');
+    expect(useEntitlementStore.getState().proExpiresAt).toBe('2099-01-01T00:00:00.000Z');
+  });
+
+  it('revalidateLocalEntitlementClock folds elapsed Pro without a network refresh', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-19T10:00:00.000Z'));
+    useEntitlementStore.getState().hydrateEntitlement({
+      subscriptionStatus: 'pro',
+      planId: 'pro_monthly_099',
+      proExpiresAt: '2026-07-19T10:00:30.000Z',
+      promoExpiresAt: null,
+      effectiveUntil: null,
+      proPurchaseCooldownUntil: null,
+    });
+    expect(useEntitlementStore.getState().isPro).toBe(true);
+
+    vi.setSystemTime(new Date('2026-07-19T10:01:00.000Z'));
+    useEntitlementStore.getState().revalidateLocalEntitlementClock();
+
+    expect(useEntitlementStore.getState().subscriptionStatus).toBe('expired');
+    expect(useEntitlementStore.getState().isPro).toBe(false);
+  });
+
   it('bindEntitlementSession clears pro carryover for a new uid', () => {
     useEntitlementStore.getState().applyRevenueCatEntitlement({
       active: true,
