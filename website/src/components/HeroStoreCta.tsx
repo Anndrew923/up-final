@@ -1,6 +1,6 @@
 import {
+  getStoreUrl,
   resolveStoreAction,
-  storeLinks,
   type StorePlatform,
 } from '../config/storeLinks';
 import { trackDownloadClick } from '../utils/metaPixel';
@@ -13,7 +13,7 @@ import { AppleMark, GooglePlayMark } from './StoreBrandMarks';
  *
  * Click policy via `resolveStoreAction` (storeLinks SSOT — never invent URLs):
  * - Available URL → open listing + pixel
- * - Unavailable (e.g. iOS pending) → DownloadModal via onDownload
+ * - Unavailable (flag off / empty URL) → DownloadModal via onDownload
  */
 
 const STORE_BTN =
@@ -46,7 +46,7 @@ export function HeroStoreCta({ onDownload }: HeroStoreCtaProps) {
         onClick={() => openStore('ios')}
         className={STORE_BTN}
         aria-label={
-          storeLinks.iosAvailable
+          getStoreUrl('ios')
             ? 'Download on the App Store'
             : 'App Store 即將上架 — 開啟下載引導'
         }
@@ -67,7 +67,7 @@ export function HeroStoreCta({ onDownload }: HeroStoreCtaProps) {
         onClick={() => openStore('android')}
         className={STORE_BTN}
         aria-label={
-          storeLinks.androidAvailable
+          getStoreUrl('android')
             ? 'GET IT ON Google Play'
             : 'Google Play 準備中 — 開啟下載引導'
         }

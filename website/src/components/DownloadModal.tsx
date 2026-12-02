@@ -2,8 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import {
   detectMobilePlatform,
+  getStoreUrl,
   resolveStoreAction,
-  storeLinks,
   type StorePlatform,
 } from '../config/storeLinks';
 import { usePortalModalLock } from '../hooks/usePortalModalLock';
@@ -50,9 +50,9 @@ const STORE_COPY: Record<
 };
 
 /**
- * Dual-store download sheet — Android primary CTA, iOS pending secondary.
- * WHY: Status lives only in the CTA / pending hint (driven by storeLinks flags),
- * so flipping `iosAvailable` auto-swaps the iOS card without badge chrome.
+ * Dual-store download sheet — both platforms driven by storeLinks SSOT.
+ * WHY: CTA vs pending hint share `getStoreUrl` so flag+URL cannot diverge
+ * (avoids a live-looking button that opens nothing).
  */
 export function DownloadModal({ open, onClose }: DownloadModalProps) {
   const titleId = useId();
@@ -61,6 +61,8 @@ export function DownloadModal({ open, onClose }: DownloadModalProps) {
   if (!open) return null;
 
   const platform = detectMobilePlatform();
+  const androidUrl = getStoreUrl('android');
+  const iosUrl = getStoreUrl('ios');
 
   const openStore = (p: StorePlatform) => {
     trackDownloadClick(p);
@@ -106,24 +108,24 @@ export function DownloadModal({ open, onClose }: DownloadModalProps) {
         </div>
 
         {/*
-          WHY Android first: Play is live — stack order + amber lift make the
-          primary conversion path scan before the pending iOS card.
+          WHY Android first: amber-lifted Play card stays the visual primary;
+          both stores are live — order is conversion hierarchy, not availability.
         */}
         <div className="grid gap-3">
           <StoreCard
             variant="android"
-            available={storeLinks.androidAvailable}
-            url={storeLinks.androidUrl}
+            available={androidUrl != null}
+            url={androidUrl ?? ''}
             onOpen={() => openStore('android')}
-            showQr={platform === 'desktop' && storeLinks.androidAvailable}
+            showQr={platform === 'desktop' && androidUrl != null}
             mark={<GooglePlayMark className="h-6 w-6 shrink-0" />}
           />
           <StoreCard
             variant="ios"
-            available={storeLinks.iosAvailable}
-            url={storeLinks.iosUrl}
+            available={iosUrl != null}
+            url={iosUrl ?? ''}
             onOpen={() => openStore('ios')}
-            showQr={platform === 'desktop' && storeLinks.iosAvailable}
+            showQr={platform === 'desktop' && iosUrl != null}
             mark={<AppleMark className="h-6 w-6 shrink-0 text-white" />}
           />
         </div>

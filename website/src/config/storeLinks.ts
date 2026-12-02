@@ -6,12 +6,13 @@
 export type StorePlatform = 'ios' | 'android';
 
 export interface StoreLinkConfig {
-  /** App Store product URL (or empty while pending review). */
+  /** App Store product URL; empty string gates the platform off with iosAvailable. */
   iosUrl: string;
-  /** Google Play listing URL. */
+  /** Google Play listing URL; empty string gates the platform off with androidAvailable. */
   androidUrl: string;
   /** Bundle / package for display & Play manage links. */
   packageId: string;
+  /** Master switch — false forces unavailable even if URL is set. */
   iosAvailable: boolean;
   androidAvailable: boolean;
   /** Marketing version badge. */
@@ -21,11 +22,11 @@ export interface StoreLinkConfig {
 export const storeLinks: StoreLinkConfig = {
   packageId: 'com.ultimatephysique.fitness2025',
   appVersion: '1.0.60',
-  /** Set real App Store URL and flip iosAvailable when live. */
-  iosUrl: '',
+  /** Live App Store listing — flip iosAvailable off only if listing is pulled. */
+  iosUrl: 'https://apps.apple.com/app/id6807805734',
   androidUrl:
     'https://play.google.com/store/apps/details?id=com.ultimatephysique.fitness2025',
-  iosAvailable: false,
+  iosAvailable: true,
   androidAvailable: true,
 };
 
