@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  __peekMemoryLeaderboardPreviewForTests,
   getMyLeaderboardEntry,
   getRankByScoreBest,
   listLeaderboard,
@@ -305,6 +306,33 @@ describe('leaderboard service guards', () => {
       },
     });
     expect(r.ok).toBe(true);
+  });
+
+  it('partial preview sync preserves previously published positive axes in memory', async () => {
+    const entitlement = ownedProEntitlement();
+    const uid = 'u-prev-merge';
+    const first = await syncLeaderboardPreviewFullSixAxis({
+      entitlement,
+      uid,
+      displayName: 'Pilot',
+      mergedScores: { strength: 80, gripStrength: 55 },
+    });
+    expect(first.ok).toBe(true);
+
+    const second = await syncLeaderboardPreviewFullSixAxis({
+      entitlement,
+      uid,
+      displayName: 'Pilot',
+      mergedScores: { explosivePower: 90 },
+    });
+    expect(second.ok).toBe(true);
+
+    const row = __peekMemoryLeaderboardPreviewForTests(uid);
+    const radar = row?.radarScores as Record<string, number> | undefined;
+    expect(radar?.strength).toBe(80);
+    expect(radar?.gripStrength).toBe(55);
+    expect(radar?.explosivePower).toBe(90);
+    expect(radar?.cardio).toBeUndefined();
   });
 
   it('rejects empty uid for syncLeaderboardPreviewFullSixAxis', async () => {

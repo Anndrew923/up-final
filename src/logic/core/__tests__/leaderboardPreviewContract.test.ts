@@ -4,6 +4,7 @@ import {
   buildPositivePreviewRadarFromMergedScores,
   countPreviewRadarAxesFilled,
   isPreviewRadarComplete,
+  mergePreviewRadarScoresForWrite,
   resolvePreviewRadarMetric,
 } from '../leaderboardPreviewContract';
 
@@ -36,7 +37,7 @@ describe('leaderboardPreviewContract', () => {
     expect(countPreviewRadarAxesFilled({ strength: 0 })).toBe(0);
   });
 
-  it('buildFullRadarScoresMapForFirestore includes all six axes clamped', () => {
+  it('buildFullRadarScoresMapForFirestore writes positive axes only (no invented zeros)', () => {
     const full = buildFullRadarScoresMapForFirestore({
       strength: 50,
       cardio: 0,
@@ -46,11 +47,32 @@ describe('leaderboardPreviewContract', () => {
       gripStrength: 3,
     });
     expect(full.strength).toBe(50);
-    expect(full.cardio).toBe(0);
+    expect(full.cardio).toBeUndefined();
     expect(full.explosivePower).toBe(12);
-    expect(full.muscleMass).toBe(0);
+    expect(full.muscleMass).toBeUndefined();
     expect(full.bodyFat).toBe(101);
     expect(full.gripStrength).toBe(3);
+  });
+
+  it('buildFullRadarScoresMapForFirestore preserves existing positive axes when local is partial', () => {
+    const full = buildFullRadarScoresMapForFirestore(
+      { explosivePower: 90 },
+      { strength: 80, cardio: 0, gripStrength: 55 }
+    );
+    expect(full.strength).toBe(80);
+    expect(full.explosivePower).toBe(90);
+    expect(full.gripStrength).toBe(55);
+    expect(full.cardio).toBeUndefined();
+  });
+
+  it('mergePreviewRadarScoresForWrite never overwrites cloud positives with local zero', () => {
+    const merged = mergePreviewRadarScoresForWrite(
+      { strength: 0, explosivePower: 70 },
+      { strength: 80, muscleMass: 60 }
+    );
+    expect(merged.strength).toBe(80);
+    expect(merged.explosivePower).toBe(70);
+    expect(merged.muscleMass).toBe(60);
   });
 
   it('builds positive-only radar snapshot from merged scores', () => {

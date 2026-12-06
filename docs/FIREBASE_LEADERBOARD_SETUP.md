@@ -6,7 +6,9 @@ Repo 內已具備 **`firestore.rules`**、**`firebase.json`**、**`firestore.ind
 
 ### `leaderboard_previews/{uid}`（天梯列點擊預覽，單一文件）
 
-客戶端寫入時 **`radarScores` 必須是巢狀 map**（子鍵與程式內六軸一致：`strength`、`explosivePower`、`cardio`、`muscleMass`、`bodyFat`、`gripStrength`），值為數字（與首頁雷達相同 clamp，可為 `0`）。
+客戶端寫入時 **`radarScores` 必須是巢狀 map**（子鍵與程式內六軸一致：`strength`、`explosivePower`、`cardio`、`muscleMass`、`bodyFat`、`gripStrength`）。值為數字（與首頁雷達相同 clamp），且 **僅寫入 > 0 的軸**；缺軸不得寫 `0` 覆蓋雲端既有正分（寫入前須與既有 `radarScores` merge）。
+
+公開綜合總榜 shard **`ladderScore`** 僅在六軸皆 > 0（`isCoreSixComplete`）時才允許寫入。
 
 在 **Firebase Console → Firestore → `leaderboard_previews` → 點選一筆文件** 時，預期應類似：
 
@@ -14,7 +16,7 @@ Repo 內已具備 **`firestore.rules`**、**`firebase.json`**、**`firestore.ind
 | --------------------------------------- | ----------------------------------------- |
 | `displayName`                           | string（規則必填）                        |
 | `updatedAt`                             | string（規則必填）                        |
-| `radarScores`                           | **map**；展開後為上列六個子欄位（number） |
+| `radarScores`                           | **map**；僅含已填正分軸（不必六鍵齊全）   |
 | `schemaVersion`                         | number（選填，新客戶端為 `1`）            |
 | `gender`、`ageBucket`、`jobCategory` 等 | 選填摘要欄位                              |
 

@@ -188,6 +188,8 @@ export function useLeaderboardSyncAll(options?: UseLeaderboardSyncAllOptions) {
       const identity = await resolveGuildCallableIdentity();
       const profile = buildLeaderboardProfileProjection(loadPhysicalProfile());
       const radarScores = sanitizeGuildRadarScores(merged);
+      // WHY (intentional vs public ladderScore): Club overall stays progress-friendly
+      // (diluted mean OK); public composite requires isCoreSixComplete.
       const result = await syncGuildLadderScore({
         ladderScore: overallScore,
         displayName: identity.displayName,

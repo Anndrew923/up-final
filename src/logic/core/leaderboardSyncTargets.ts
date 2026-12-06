@@ -20,6 +20,7 @@ import { calculate5KmScore, calculateCooperScore } from './cardioScoring';
 import type { LeaderboardShardId } from './ladderShards';
 import { resolveMuscleLadderScoreBundle } from './muscleScoring';
 import { resolveExplosiveLadderScoreBundle } from './powerScoring';
+import { isCoreSixComplete } from './scoring';
 import {
   computeStrengthFiveLiftLadderMeanScore,
   computeStrengthSbdOneRmSumKg,
@@ -185,7 +186,10 @@ export function buildLeaderboardSyncTargets(args: {
   const { mergedScores, overallScore, profile, cardioInputs, strengthInputs, muscleInputs } = args;
   const raw: LeaderboardSyncTarget[] = [];
 
-  pushIfPositive(raw, LEADERBOARD_SHARD_OVERALL, overallScore);
+  // WHY: Composite board unlocks only when all six core axes are filled — avoid diluted partial means.
+  if (isCoreSixComplete(mergedScores)) {
+    pushIfPositive(raw, LEADERBOARD_SHARD_OVERALL, overallScore);
+  }
 
   for (const metric of SIX_AXIS_METRICS) {
     if (metric === 'cardio') continue;
@@ -346,13 +350,18 @@ export function mergeLeaderboardSyncTargetsWithSupplemental(
  * Couples per-assessment shard uploads with the composite `ladderScore` row + full preview snapshot.
  * WHY: Partial sync used to refresh `leaderboard_previews` without updating the overall leaderboard entry,
  * so list `scoreBest` and modal six-axis average diverged — one batch must keep public totals aligned.
+ * Gate: only when all six core axes are filled (`isCoreSixComplete`) — partial fills stay specialty-only.
  * Does not set `fullSync`; overall still uses its own per-shard hourly quota.
  */
 export function coupleAssessmentSyncTargetsWithOverall(
   scopedTargets: LeaderboardSyncTarget[],
-  overallScore: number
+  overallScore: number,
+  mergedScores: ScoreMap
 ): LeaderboardSyncTarget[] {
   if (!Number.isFinite(overallScore) || overallScore <= 0) {
+    return scopedTargets;
+  }
+  if (!isCoreSixComplete(mergedScores)) {
     return scopedTargets;
   }
   const map = new Map<LeaderboardShardId, number>();

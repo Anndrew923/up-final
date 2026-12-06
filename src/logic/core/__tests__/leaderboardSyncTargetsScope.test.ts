@@ -65,10 +65,19 @@ describe('mergeLeaderboardSyncTargetsWithSupplemental', () => {
   });
 });
 
+const completeSix = {
+  strength: 87.85,
+  explosivePower: 100,
+  cardio: 82,
+  muscleMass: 91.62,
+  bodyFat: 100,
+  gripStrength: 98.4,
+};
+
 describe('coupleAssessmentSyncTargetsWithOverall', () => {
-  it('appends ladderScore when overall > 0', () => {
+  it('appends ladderScore when overall > 0 and six axes are complete', () => {
     const scoped: LeaderboardSyncTarget[] = [{ metric: 'bodyFat_ffmi', score: 88 }];
-    const coupled = coupleAssessmentSyncTargetsWithOverall(scoped, 93.31);
+    const coupled = coupleAssessmentSyncTargetsWithOverall(scoped, 93.31, completeSix);
     expect(coupled).toEqual([
       { metric: 'bodyFat_ffmi', score: 88 },
       { metric: 'ladderScore', score: 93.31 },
@@ -80,7 +89,7 @@ describe('coupleAssessmentSyncTargetsWithOverall', () => {
       { metric: 'ladderScore', score: 90 },
       { metric: 'gripStrength', score: 98 },
     ];
-    const coupled = coupleAssessmentSyncTargetsWithOverall(scoped, 93.31);
+    const coupled = coupleAssessmentSyncTargetsWithOverall(scoped, 93.31, completeSix);
     expect(coupled).toEqual([
       { metric: 'ladderScore', score: 93.31 },
       { metric: 'gripStrength', score: 98 },
@@ -89,7 +98,15 @@ describe('coupleAssessmentSyncTargetsWithOverall', () => {
 
   it('returns scoped unchanged when overall is not positive', () => {
     const scoped: LeaderboardSyncTarget[] = [{ metric: 'armSize', score: 40 }];
-    expect(coupleAssessmentSyncTargetsWithOverall(scoped, 0)).toEqual(scoped);
-    expect(coupleAssessmentSyncTargetsWithOverall(scoped, NaN)).toEqual(scoped);
+    expect(coupleAssessmentSyncTargetsWithOverall(scoped, 0, completeSix)).toEqual(scoped);
+    expect(coupleAssessmentSyncTargetsWithOverall(scoped, NaN, completeSix)).toEqual(scoped);
+  });
+
+  it('returns scoped unchanged when six axes are incomplete', () => {
+    const scoped: LeaderboardSyncTarget[] = [{ metric: 'explosive_composite', score: 90 }];
+    expect(
+      coupleAssessmentSyncTargetsWithOverall(scoped, 15, { explosivePower: 90 })
+    ).toEqual(scoped);
+    expect(coupleAssessmentSyncTargetsWithOverall(scoped, 15, {})).toEqual(scoped);
   });
 });

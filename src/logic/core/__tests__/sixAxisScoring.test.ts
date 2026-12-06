@@ -9,6 +9,7 @@ import {
   radarDisplayScaleMax,
   radarOverflowExtraRadius,
   countCoreSixFilled,
+  isCoreSixComplete,
 } from '../scoring';
 
 describe('core six dimensions (linear)', () => {
@@ -83,6 +84,20 @@ describe('core six dimensions (linear)', () => {
   it('countCoreSixFilled', () => {
     expect(countCoreSixFilled({ strength: 1 })).toBe(1);
     expect(countCoreSixFilled({ armSize: 99 })).toBe(0);
+  });
+
+  it('isCoreSixComplete requires all six axes > 0', () => {
+    expect(isCoreSixComplete({ strength: 1 })).toBe(false);
+    expect(
+      isCoreSixComplete({
+        strength: 1,
+        explosivePower: 1,
+        cardio: 1,
+        muscleMass: 1,
+        bodyFat: 1,
+        gripStrength: 1,
+      })
+    ).toBe(true);
   });
 
   it('clampScoreMapValue bounds input', () => {

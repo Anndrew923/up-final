@@ -19,6 +19,7 @@ import {
 import {
   buildFullRadarScoresMap,
   ladderPreviewProfileFields,
+  mergePreviewRadarScoresForWrite,
   resolvePreviewRadarMetric,
 } from "./preview.js";
 import { resolveScoreEqualEntryPatch } from "./entryIdentityPatch.js";
@@ -399,7 +400,15 @@ async function applyShardPreviewUpdate({
   } else {
     previewPayload.avatarUrl = avatarUrl ? avatarUrl : FieldValue.delete();
     if (previewMetric) {
-      previewPayload.radarScores = { [previewMetric]: score };
+      // WHY: Nested radarScores is whole-field replaced on merge — read-merge before write.
+      const existingSnap = await previewRef(uid).get();
+      const existingRadar = existingSnap.exists
+        ? existingSnap.data()?.radarScores
+        : undefined;
+      previewPayload.radarScores = mergePreviewRadarScoresForWrite(
+        { [previewMetric]: score },
+        existingRadar
+      );
       previewPayload.radarUpdatedAt = nowIso;
     }
   }
@@ -462,7 +471,12 @@ export async function runLadderSyncPreview(request) {
     payload.radarUpdatedAt = FieldValue.delete();
   } else {
     payload.avatarUrl = avatarUrl ? avatarUrl : FieldValue.delete();
-    payload.radarScores = buildFullRadarScoresMap(mergedScores);
+    // WHY: Preserve previously published positive axes when local mergedScores is partial.
+    const existingSnap = await previewRef(uid).get();
+    const existingRadar = existingSnap.exists
+      ? existingSnap.data()?.radarScores
+      : undefined;
+    payload.radarScores = buildFullRadarScoresMap(mergedScores, existingRadar);
     payload.radarUpdatedAt = nowIso;
   }
 

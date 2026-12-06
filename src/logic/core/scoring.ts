@@ -391,6 +391,14 @@ export function countCoreSixFilled(scores: ScoreMap): number {
   return SIX_AXIS_METRICS.filter((m) => clampScoreMapValue(scores[m] ?? 0) > 0).length;
 }
 
+/**
+ * Public `ladderScore` unlock gate — all six core axes must be positive.
+ * WHY: Partial fills must not dilute into the composite board (e.g. 90 → 15).
+ */
+export function isCoreSixComplete(scores: ScoreMap): boolean {
+  return countCoreSixFilled(scores) === SIX_AXIS_COUNT;
+}
+
 /** Upper bound for radar spoke scaling: fixed at 100 for fair axis comparison. */
 export function radarDisplayScaleMax(points: ReadonlyArray<{ value: number }>): number {
   void points;

@@ -14,8 +14,17 @@ const maleProfile30: PhysicalProfile = {
   updatedAt: '2020-01-01T00:00:00.000Z',
 };
 
+const completeSix: Record<string, number> = {
+  strength: 80,
+  explosivePower: 70,
+  cardio: 65,
+  muscleMass: 72,
+  bodyFat: 88,
+  gripStrength: 70,
+};
+
 describe('buildLeaderboardSyncTargets', () => {
-  it('includes overall, SBD kg shard when all three lifts persist, and grip from merged scores', () => {
+  it('includes overall only when all six core axes are filled, plus SBD kg and grip shards', () => {
     const strengthInputs = {
       lifts: {
         squat: { weightKg: 100, reps: 5 },
@@ -25,7 +34,7 @@ describe('buildLeaderboardSyncTargets', () => {
       bodyWeightKgSnapshot: 75,
     };
     const targets = buildLeaderboardSyncTargets({
-      mergedScores: { strength: 80, gripStrength: 70 },
+      mergedScores: completeSix,
       overallScore: 75,
       profile: maleProfile30,
       cardioInputs: null,
@@ -35,6 +44,18 @@ describe('buildLeaderboardSyncTargets', () => {
     expect(byMetric.ladderScore).toBe(75);
     expect(byMetric.gripStrength).toBe(70);
     expect(byMetric.strength).toBe(computeStrengthSbdOneRmSumKg(maleProfile30, strengthInputs));
+  });
+
+  it('omits ladderScore when fewer than six core axes are filled', () => {
+    const targets = buildLeaderboardSyncTargets({
+      mergedScores: { strength: 80, gripStrength: 70 },
+      overallScore: 25,
+      profile: maleProfile30,
+      cardioInputs: null,
+    });
+    const byMetric = Object.fromEntries(targets.map((t) => [t.metric, t.score]));
+    expect(byMetric.ladderScore).toBeUndefined();
+    expect(byMetric.gripStrength).toBe(70);
   });
 
   it('adds FFMI shard when bodyFat score exists', () => {

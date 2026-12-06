@@ -61,16 +61,39 @@ export function buildPositivePreviewRadarFromMergedScores(
 }
 
 /**
- * Full six-axis map for `leaderboard_previews.radarScores` (Firestore nested map).
- * WHY: `setDoc` merge must use `{ radarScores: { strength: n, ... } }` — flat keys like
+ * Merge cloud/local preview radar maps without inventing zeros.
+ * WHY: Firestore nested `radarScores` is replaced as a whole field on `setDoc` merge —
+ * writing missing axes as 0 would wipe previously published positive scores.
+ */
+export function mergePreviewRadarScoresForWrite(
+  incoming: ScoreMap,
+  existing?: Partial<Record<SixAxisMetric, number>> | null
+): Partial<Record<SixAxisMetric, number>> {
+  const out: Partial<Record<SixAxisMetric, number>> = {};
+  if (existing) {
+    for (const m of SIX_AXIS_METRICS) {
+      const e = existing[m];
+      if (typeof e !== 'number' || !Number.isFinite(e)) continue;
+      const clamped = clampScoreMapValue(e);
+      if (clamped > 0) out[m] = clamped;
+    }
+  }
+  for (const m of SIX_AXIS_METRICS) {
+    const v = clampScoreMapValue(incoming[m] ?? 0);
+    if (v > 0) out[m] = v;
+  }
+  return out;
+}
+
+/**
+ * Preview `radarScores` payload for Firestore nested map writes.
+ * Preserves existing positive axes; only overlays local positive scores.
+ * WHY: `setDoc` merge must use `{ radarScores: { … } }` — flat keys like
  * `"radarScores.strength"` become literal root field names and break `mapPreview` reads.
  */
 export function buildFullRadarScoresMapForFirestore(
-  merged: ScoreMap
-): Record<SixAxisMetric, number> {
-  const out = {} as Record<SixAxisMetric, number>;
-  for (const m of SIX_AXIS_METRICS) {
-    out[m] = clampScoreMapValue(merged[m] ?? 0);
-  }
-  return out;
+  merged: ScoreMap,
+  existing?: Partial<Record<SixAxisMetric, number>> | null
+): Partial<Record<SixAxisMetric, number>> {
+  return mergePreviewRadarScoresForWrite(merged, existing);
 }

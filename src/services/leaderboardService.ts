@@ -21,13 +21,14 @@ import { isValidLeaderboardShardId, type LeaderboardShardId } from '../logic/cor
 import {
   buildFullRadarScoresMapForFirestore,
   LEADERBOARD_PREVIEW_SCHEMA_VERSION,
+  mergePreviewRadarScoresForWrite,
   resolvePreviewRadarMetric,
 } from '../logic/core/leaderboardPreviewContract';
 import { scoresEqualForLadderWrite } from '../logic/core/ladderScoreCompare';
 import { hasLadderIdentityReady } from '../logic/core/ladderUploadPolicy';
 import { buildLeaderboardProfileProjection } from '../logic/core/leaderboardProfileProjection';
 import type { EntitlementState } from '../types/entitlement';
-import type { ScoreMap } from '../types/scoring';
+import { SIX_AXIS_METRICS, type ScoreMap, type SixAxisMetric } from '../types/scoring';
 import {
   LADDER_AGE_BUCKETS,
   LADDER_COUNTRY_CODES,
@@ -921,11 +922,11 @@ function applyMemoryLeaderboardSubmit(
       previewRow.radarScores = {};
       delete previewRow.radarUpdatedAt;
     } else if (previewMetric) {
-      const currentRadar = (previousPreview.radarScores as Record<string, number> | undefined) ?? {};
-      previewRow.radarScores = {
-        ...currentRadar,
-        [previewMetric]: input.score,
-      };
+      // WHY: Same merge-protect contract as Firestore path — clamp + never invent zeros.
+      previewRow.radarScores = mergePreviewRadarScoresForWrite(
+        { [previewMetric]: input.score },
+        readExistingPreviewRadarScores(previousPreview.radarScores)
+      );
       previewRow.radarUpdatedAt = updatedAt;
     }
     memoryPreviewDb.set(uid, previewRow);
@@ -962,6 +963,29 @@ function applyMemoryLeaderboardSubmit(
   };
 }
 
+function readExistingPreviewRadarScores(
+  raw: unknown
+): Partial<Record<SixAxisMetric, number>> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: Partial<Record<SixAxisMetric, number>> = {};
+  let any = false;
+  for (const m of SIX_AXIS_METRICS) {
+    const n = Number(src[m]);
+    if (!Number.isFinite(n)) continue;
+    out[m] = n;
+    any = true;
+  }
+  return any ? out : undefined;
+}
+
+/** Test-only — inspect in-memory preview rows when Firestore is unavailable. */
+export function __peekMemoryLeaderboardPreviewForTests(
+  uid: string
+): Record<string, unknown> | undefined {
+  return memoryPreviewDb.get(uid.trim());
+}
+
 function applyMemoryPreviewFullSixAxis(options: {
   uid: string;
   displayName: string;
@@ -978,7 +1002,11 @@ function applyMemoryPreviewFullSixAxis(options: {
     ? undefined
     : sanitizeAvatarUrlForLeaderboard(avatarUrl ?? undefined);
   const now = new Date().toISOString();
-  const radarScores = isAnonymousInLadder ? {} : buildFullRadarScoresMapForFirestore(mergedScores);
+  const existingRadar = readExistingPreviewRadarScores(previousPreview.radarScores);
+  // WHY: Never wipe cloud/memory positive axes with local zeros on partial sync.
+  const radarScores = isAnonymousInLadder
+    ? {}
+    : buildFullRadarScoresMapForFirestore(mergedScores, existingRadar);
   memoryPreviewDb.set(uid, {
     ...previousPreview,
     ...rowProfile,
@@ -999,7 +1027,8 @@ function applyMemoryPreviewFullSixAxis(options: {
 
 /**
  * After multi-shard ladder sync (or home overall upload), writes `leaderboard_previews/{uid}`
- * with a nested **`radarScores` map** (all six axes, clamped) so ladder taps stay one-doc reads.
+ * with a nested **`radarScores` map** (positive axes only, merged over any existing cloud positives)
+ * so ladder taps stay one-doc reads without wiping prior axes on partial sync.
  */
 export async function syncLeaderboardPreviewFullSixAxis(params: {
   entitlement: EntitlementState;
@@ -1101,7 +1130,13 @@ export async function syncLeaderboardPreviewFullSixAxis(params: {
     if (isAnonymousInLadder) {
       payload.radarScores = deleteField();
     } else {
-      payload.radarScores = buildFullRadarScoresMapForFirestore(mergedScores);
+      const existingSnap = await getDoc(previewRef);
+      const existingRadar = existingSnap.exists()
+        ? readExistingPreviewRadarScores(
+            (existingSnap.data() as { radarScores?: unknown } | undefined)?.radarScores
+          )
+        : undefined;
+      payload.radarScores = buildFullRadarScoresMapForFirestore(mergedScores, existingRadar);
     }
 
     await setDoc(previewRef, payload, { merge: true });
@@ -1327,9 +1362,17 @@ export async function submitLeaderboardScore(params: {
           previewPayload.radarScores = deleteField();
           previewPayload.radarUpdatedAt = deleteField();
         } else if (previewMetric) {
-          previewPayload.radarScores = {
-            [previewMetric]: mergedForWrite.score,
-          };
+          // WHY: Nested radarScores is whole-field replaced on merge — read-merge before write.
+          const existingSnap = await getDoc(previewRef);
+          const existingRadar = existingSnap.exists()
+            ? readExistingPreviewRadarScores(
+                (existingSnap.data() as { radarScores?: unknown } | undefined)?.radarScores
+              )
+            : undefined;
+          previewPayload.radarScores = mergePreviewRadarScoresForWrite(
+            { [previewMetric]: mergedForWrite.score },
+            existingRadar
+          );
           previewPayload.radarUpdatedAt = nowIso;
         }
         await setDoc(previewRef, previewPayload, { merge: true });

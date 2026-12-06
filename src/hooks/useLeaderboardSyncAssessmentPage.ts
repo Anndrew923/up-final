@@ -150,7 +150,11 @@ export function useLeaderboardSyncAssessmentPage(options: UseLeaderboardSyncAsse
       picked,
       effectiveBundle?.supplemental
     );
-    return coupleAssessmentSyncTargetsWithOverall(withSupplemental, overallScore);
+    return coupleAssessmentSyncTargetsWithOverall(
+      withSupplemental,
+      overallScore,
+      mergedForUpload
+    );
   }, [mergedForUpload, overallScore, options.scope, effectiveBundle]);
 
   const targetsSignature = useMemo(
@@ -236,6 +240,9 @@ export function useLeaderboardSyncAssessmentPage(options: UseLeaderboardSyncAsse
         const identity = await resolveGuildCallableIdentity();
         const profile = buildLeaderboardProfileProjection(loadPhysicalProfile());
         const radarScores = sanitizeGuildRadarScores(activeMerged);
+        // WHY (intentional vs public ladderScore): Club private overall stays progress-friendly
+        // (diluted mean OK) so members can broadcast mid-fill; public composite still requires
+        // isCoreSixComplete. Product may later align both — do not "fix" without a decision.
         // WHY: broadcastSkipped must never flip score sync into failure UI (T4 / D2).
         const result = await syncGuildLadderScore({
           ladderScore: activeOverall,
