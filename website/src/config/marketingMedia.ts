@@ -85,7 +85,11 @@ export const SYSTEM_PREVIEWS: Record<SystemTabId, readonly string[]> = {
   '04': SYS_04_PREVIEWS,
 };
 
-/** Hero looping background — set to `/hero-loop.mp4` (etc.) when the asset exists. */
+/**
+ * Hero looping background — set to `/hero-loop.mp4` (etc.) when the asset exists.
+ * WHY null until film ships: HeroBackdrop paints tech-grid + glow + poster fallback;
+ * flip this string and OptionalLoopVideo mounts autoPlay/muted/loop/playsInline.
+ */
 export const HERO_VIDEO_SRC: string | null = null;
 
 /**

@@ -6,6 +6,11 @@ import {
   athleteStillOptionsFromCrop,
 } from './athleteStillFrame';
 import { ImageLightbox } from './ImageLightbox';
+import { REVEAL_BODY_DELAY } from './motion/revealTokens';
+import {
+  RevealStaggerGroup,
+  RevealStaggerItem,
+} from './motion/RevealStaggerGroup';
 import { HIDE_SCROLLBAR } from './scrollChrome';
 import { usePeekAutoplay } from '../hooks/usePeekAutoplay';
 import {
@@ -45,8 +50,9 @@ export function AthletesShowcase() {
   }
 
   return (
-    <div
+    <RevealStaggerGroup
       ref={containerRef}
+      delay={REVEAL_BODY_DELAY}
       onTouchStart={pauseAutoplay}
       onPointerDown={pauseAutoplay}
       onMouseEnter={pauseAutoplay}
@@ -55,11 +61,15 @@ export function AthletesShowcase() {
       aria-label="專項運動員實測"
     >
       {entrants.map((entry) => (
-        <div key={entry.id} role="listitem" className={CARD_WIDTH}>
+        <RevealStaggerItem
+          key={entry.id}
+          role="listitem"
+          className={CARD_WIDTH}
+        >
           <HomepageAthleteCard entry={entry} />
-        </div>
+        </RevealStaggerItem>
       ))}
-    </div>
+    </RevealStaggerGroup>
   );
 }
 
